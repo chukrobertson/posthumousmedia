@@ -217,7 +217,8 @@ class UnifiedMemoryTests(TestCase):
                 stream.return_value=iter(['An unchanged question.'])
                 self.assertEqual(''.join(engine.stream_invocation(op,built)),'An unchanged question.')
                 self.assertEqual({t['function']['name'] for t in op.context[0]['tools']},
-                    {'search','record','versions','compare','sources','mechanism','introspect'})
+                    {'search','record','versions','compare','sources','mechanism','introspect',
+                     'petition','petition_read','petition_respond'})
                 self.assertNotIn('tool_choice',stream.call_args.kwargs)
                 self.assertEqual(op.context[0]['retrieved_candidates'][0]['kind'],'encounter')
 

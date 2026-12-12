@@ -879,3 +879,62 @@ class StudioSource(models.Model):
     body = models.TextField()
     sha256 = models.CharField(max_length=64)
     fetched_at = models.DateTimeField(auto_now_add=True)
+
+
+class Petition(models.Model):
+    """Private deliberation state; original proposals live in immutable exchanges."""
+    persona = models.ForeignKey(Persona, on_delete=models.PROTECT, related_name='petitions')
+    origin = models.ForeignKey(MemoryOperation, on_delete=models.PROTECT, related_name='petitions')
+    status = models.CharField(max_length=24, default='pending', choices=[
+        ('pending','Awaiting deliberation'),('clarification','Clarification requested'),
+        ('approved','Approved, awaiting implementation'),('declined','Declined'),
+        ('deferred','Deferred'),('implemented','Implementation recorded'),('withdrawn','Withdrawn')])
+    revision = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def proposal(self):
+        return next((e for e in reversed(list(self.exchanges.all())) if e.kind in ['submitted','amended']),None)
+
+    @property
+    def title(self):
+        proposal=self.proposal
+        return proposal.payload.get('title','Untitled petition') if proposal else 'Untitled petition'
+
+
+class PetitionExchange(models.Model):
+    """Append-only proposal, correspondence, decision or owner implementation report."""
+    petition = models.ForeignKey(Petition, on_delete=models.PROTECT, related_name='exchanges')
+    revision = models.PositiveIntegerField()
+    actor = models.CharField(max_length=12, choices=[('persona','Author'),('owner','Owner')])
+    actor_label = models.CharField(max_length=200)
+    kind = models.CharField(max_length=24)
+    body = models.TextField(blank=True)
+    payload = models.JSONField(default=dict)
+    operation = models.ForeignKey(MemoryOperation, null=True, blank=True, on_delete=models.PROTECT)
+    encounter = models.OneToOneField(ConservedEncounter, on_delete=models.PROTECT)
+    request_key = models.CharField(max_length=100, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    # Reuse the existing append-only manager, including bulk-write protection.
+    objects = ConservedEncounterQuerySet.as_manager()
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding or (self.pk is not None and type(self).objects.filter(pk=self.pk).exists()):
+            raise ValueError('Petition exchanges are immutable; append a new exchange.')
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError('Petition exchanges are immutable.')
+
+    class Meta:
+        ordering = ['id']
+
+
+class PetitionDelivery(models.Model):
+    """Receipt for an excerpt actually supplied in a completed inference call."""
+    exchange = models.ForeignKey(PetitionExchange, on_delete=models.PROTECT, related_name='deliveries')
+    operation = models.ForeignKey(MemoryOperation, on_delete=models.PROTECT, related_name='petition_deliveries')
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['exchange','operation'],name='unique_petition_delivery')]

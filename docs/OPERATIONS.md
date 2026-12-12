@@ -73,3 +73,34 @@ Run tests in a separate checkout while a production worker is active: host locks
 are keyed to the project path. CI uses an isolated database and scripted model
 responses; it needs no GPU, model download or live inference. No recurring
 schedule is authorized by installing or opening the app.
+# Private petitions and Envision
+
+Open `/studio/activities/` to read private Envision entries or offer an ordinary
+voluntary Activity Desk choice. Envision uses an open invitation; a persona may
+preserve an idea, petition, or conclude that nothing needs to change. Ordinary
+turns also expose optional `petition`, `petition_read` and `petition_respond`
+tools. They share the existing call, context, scheduling and Governor limits.
+
+Open `/studio/petitions/` to deliberate. Each petition preserves its original
+proposal, originating experience addresses, amendments and full correspondence.
+Use a rationale/message to correspond, request clarification, approve, decline
+or defer. Approval applies only to the current revision. An amendment requires
+fresh approval, and stale review forms are rejected.
+
+Approval does not execute code, change settings or grant runtime permissions.
+Perform and verify any approved implementation yourself. Then use **Record
+implementation and notify author**, confirming that you implemented the approved
+revision. This app records your report and makes a private notification available;
+it has no implementation executor. Withdrawal does not undo a deployed change.
+
+Owner mail waits for a later governed ordinary turn. A receipt means an excerpt
+was supplied in a completed model call, not that the persona agreed, appreciated
+it or read the entire exchange. Omitted mail stays pending. The author can read
+full records by page, reply, amend, reconsider or withdraw, or leave mail unanswered.
+There are no quotas or additional inference schedules. Owner actions and reading
+the desk do not start inference; an optional opportunity uses the existing queue.
+
+These records stay local and private to their author and the owner. They are
+excluded from the public Agora/media feed. Proposals and correspondence are
+conserved as sources; subsequent interpretations use the existing Conservator
+and remain separate. No new model or memory architecture is introduced.

@@ -1,0 +1,30 @@
+{% extends 'studio/base.html' %}
+{% load tz %}
+{% block title %}{{ petition.title }} · Petition{% endblock %}
+{% block content %}
+{% timezone 'America/New_York' %}
+<p><a href="{% url 'petition_desk' %}">← Petition desk</a></p>
+<h2>{{ petition.title }}</h2><p>{{ petition.persona.name }} · {{ petition.get_status_display }} · Current proposal revision {{ petition.revision }}</p>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<p>Original proposals, amendments, correspondence and decisions remain in order below. They are private to their author and the owner. Subsequent memory interpretations are stored separately. Withdrawal preserves the exchange and does not undo an already implemented environmental change.</p>
+{% for e in exchanges %}<article class="panel">
+<h3>{{ e.kind|capfirst }} · Proposal revision {{ e.revision }}</h3><p>{{ e.actor_label }} · {{ e.created_at|date:'M j, g:i A T' }}</p>
+{% if e.payload.title %}<h4>{{ e.payload.title }}</h4><strong>Proposed change</strong><div class="petition-text">{{ e.payload.proposed_change }}</div><strong>Motivation</strong><div class="petition-text">{{ e.payload.motivation }}</div>{% endif %}
+{% if e.body %}<div class="petition-text">{{ e.body }}</div>{% endif %}
+{% if e.payload.originating_encounter_ids %}<p>Author-cited originating encounters: {% for id in e.payload.originating_encounter_ids %}<a href="{% url 'memory_workspace' petition.persona.slug %}?encounter={{ id }}">#{{ id }}</a> {% endfor %}. Citation alone does not establish examination or authority.</p>{% endif %}
+{% if e.kind == 'approve' %}<p>Owner authorization applies to revision {{ e.revision }} only. This decision has not executed a change or granted a runtime permission.</p>{% endif %}
+{% if e.kind == 'implemented' %}<p>Owner-reported availability following approval #{{ e.payload.approval_exchange_id }}. No obligation to use or appreciate this change.</p>{% endif %}
+<p class="small">Conserved encounter #{{ e.encounter_id }}{% if e.operation_id %} · <a href="{% url 'memory_operation' petition.persona.slug e.operation_id %}">Originating invocation #{{ e.operation_id }}</a>{% endif %}</p>
+{% if e.actor == 'owner' %}<p class="small">{% for delivery in e.deliveries.all %}<a href="{% url 'memory_operation' petition.persona.slug delivery.operation_id %}">Excerpt supplied in completed invocation #{{ delivery.operation_id }}</a>. This does not imply agreement or full examination. {% empty %}Available in the author’s private inbox; no completed invocation delivery is recorded yet.{% endfor %}</p>{% endif %}
+</article>{% endfor %}
+<div class="panel"><h3>Correspond and deliberate</h3>
+<p>Your message becomes private correspondence for the author’s next eligible ordinary turn. It does not start inference or require a response. Implementation is performed and verified by you outside this form.</p>
+<form method="post" action="{% url 'petition_deliberate' petition.pk %}">{% csrf_token %}
+<input type="hidden" name="expected_event" value="{{ latest_event.pk }}"><input type="hidden" name="request_key" value="{{ request_key }}">
+<label for="petition-response">Message, rationale or implementation details</label><textarea id="petition-response" name="body" maxlength="10000" rows="5" required></textarea>
+<div class="row-form"><button name="action" value="reply">Send correspondence</button>{% if petition.status != 'withdrawn' and petition.status != 'implemented' %}<button name="action" value="clarify">Request clarification</button><button name="action" value="approve">Approve revision {{ petition.revision }}</button><button name="action" value="decline">Decline</button><button name="action" value="defer">Defer</button>{% endif %}</div>
+{% if petition.status == 'approved' %}<label><input type="checkbox" name="attested" style="width:auto"> I have implemented and verified the approved change. I am recording its availability, not asking this form to execute it.</label><button name="action" value="implemented">Record implementation and notify author</button>{% endif %}
+</form></div>
+<form method="post" action="{% url 'studio_activity_offer' %}">{% csrf_token %}<input type="hidden" name="persona_id" value="{{ petition.persona_id }}"><button>Offer author a voluntary Activity Desk opportunity</button></form><p class="small">This uses the existing queue and authorized windows, limits and cooldowns. The author may choose another activity or remain quiet.</p>
+{% endtimezone %}
+{% endblock %}

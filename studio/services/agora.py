@@ -60,7 +60,7 @@ def action_schema(op=None):
             list(eligible_personas(op.parameters.get('test_scope')).values_list('pk',flat=True)))
         props['recipient_id']['enum']=[None]+[i for i in ids if i!=op.persona_id]
         props['invitation_id']['enum']=[None]+op.parameters.get('offered_invitation_ids',[])
-    names=[t['function']['name'] for t in recollection.native_tools(True)+tools()]
+    names=[t['function']['name'] for t in (engine.native_tools(op,True) if op is not None else recollection.native_tools(True)+tools())]
     return {'oneOf':[{'type':'object','properties':props,'required':list(props),'additionalProperties':False},
         {'type':'object','properties':{'tool':{'type':'string','enum':names},'arguments':{'type':'object'}},
          'required':['tool','arguments'],'additionalProperties':False}]}

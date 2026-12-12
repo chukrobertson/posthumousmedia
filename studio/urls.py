@@ -4,8 +4,12 @@ from django.views.generic import RedirectView
 from studio import views, memory_views, phase_two_views as phase
 from studio import activity_views
 from studio import publication_views
+from studio import petition_views
 
 urlpatterns = [
+    path('studio/petitions/',petition_views.desk,name='petition_desk'),
+    path('studio/petitions/<int:pk>/',petition_views.detail,name='petition_detail'),
+    path('studio/petitions/<int:pk>/deliberate/',petition_views.deliberate,name='petition_deliberate'),
     path('studio/public-feed/',publication_views.page,name='public_feed_settings'),
     path('studio/public-feed/<str:action>/',publication_views.control,name='public_feed_control'),
     path('studio/activities/',activity_views.desk,name='studio_desk'),

@@ -30,6 +30,7 @@
 <form method="post" action="{% url 'governor_control' 'pause' %}" style="display:inline">{% csrf_token %}<button>Pause independent activity</button></form>
 </div>{% endif %}
 <nav class="tabs">
+  <a href="{% url 'petition_desk' %}" class="{% if 'petition' in request.resolver_match.url_name %}active{% endif %}">Petition desk</a>
   <a href="{% url 'agora_live' %}" class="{% if 'agora' in request.resolver_match.url_name %}active{% endif %}">The Agora</a>
   <a href="{% url 'studio_desk' %}" class="{% if 'studio_desk' in request.resolver_match.url_name or 'studio_project' in request.resolver_match.url_name %}active{% endif %}">Activity desk</a>
   <a href="{% url 'public_feed_settings' %}" class="{% if request.resolver_match.url_name == 'public_feed_settings' %}active{% endif %}">Public feed</a>

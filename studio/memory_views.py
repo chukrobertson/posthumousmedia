@@ -23,6 +23,9 @@ def workspace(request, slug):
     mode = ('introspective' if cfg.introspection_enabled and cfg.consolidation == 'conservator'
             else cfg.consolidation)
     encounters = persona.encounters.all()
+    if request.GET.get('encounter'):
+        address=request.GET['encounter']
+        encounters=encounters.filter(pk=address) if address.isdigit() else encounters.none()
     query = request.GET.get('q', '')[:200]
     if query:
         from django.db.models import Q

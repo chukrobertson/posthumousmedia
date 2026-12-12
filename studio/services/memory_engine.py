@@ -162,6 +162,8 @@ def parse_json(text):
 
 def native_tools(op,allow_introspection=False):
     result=recollection.native_tools(allow_introspection)
+    from studio.services import petitions
+    result+=petitions.tools(op)
     if op.kind=='agora':
         from studio.services import agora
         result+=agora.tools()
@@ -175,13 +177,16 @@ def prepare_reply(op, messages, allow_introspection=False, response_format=None)
     """The exact contract and declarations used by preview and actual inference."""
     cfg = SimpleNamespace(**op.parameters['configuration'])
     messages = [dict(m) for m in messages]
+    from studio.services import petitions
+    messages[0]['content']+=petitions.instructions(op)
+    for notice in petitions.inbox_messages(op):messages.insert(-1,notice)
     native_protocol = op.parameters.get('recollection_protocol', 'text') == 'native'
     tools = native_tools(op,allow_introspection) if native_protocol else []
     messages[0]['content'] += '\n\n' + (recollection.native_instructions(allow_introspection)
         if native_protocol else recollection.tool_instructions(allow_introspection))
     if response_format is not None:
         messages[0]['content'] += '\nReturn final JSON or an optional {"tool":name,"arguments":{...}} request. Native calls remain optional.'
-    messages[0]['content'] += f'\nThis operation permits at most {cfg.max_tool_calls} history calls in total across all functional turns; record pages are capped at {min(2000,max(512,cfg.context_chars//8))} characters.'
+    messages[0]['content'] += f'\nThis operation permits at most {cfg.max_tool_calls} tool calls in total across all functional turns, shared by history and any other declared tools; record pages are capped at {min(2000,max(512,cfg.context_chars//8))} characters.'
     # Existing invocations retain their text protocol on explicit retry. New
     # native/introspective requests use structural packing with protected tasks.
     for index in range(min(2, len(messages))):
@@ -289,6 +294,8 @@ def controlled_reply(op, messages, phase, allow_introspection=False, conversatio
             if not text and not stats.get('tool_calls'):
                 raise ollama.EmptyOutputError('The model returned no visible content or native tool calls.')
             invocation['status'] = 'complete'
+            from studio.services import petitions
+            petitions.record_deliveries(op,submitted)
         except BaseException as exc:
             invocation['status'] = 'cancelled' if isinstance(exc, (Cancelled, GeneratorExit)) else 'failed'
             invocation['error'] = str(exc)
@@ -382,6 +389,9 @@ def execute_recollection(op, request, cfg, allow_introspection, event):
     elif request['tool'] in {'search','versions','sources'}:
         effective['limit'] = max(1,min(recollection._integer(args.get('limit'), 2, 5),2))
     event['effective_arguments'] = effective
+    if request['tool'] in {'petition','petition_read','petition_respond'}:
+        from studio.services import petitions
+        return petitions.invoke(op,request['tool'],effective)
     if request['tool'] in {'studio_read','research_search','research_read'}:
         if op.kind!='studio':raise ValueError('Studio tools are available only in a Studio opportunity.')
         from studio.services import activities

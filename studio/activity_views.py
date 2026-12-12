@@ -19,7 +19,7 @@ def desk(request):
     entries=StudioEntry.objects.filter(persona__in=conservation.production_personas()).select_related('persona','project','operation','generation')
     if request.GET.get('persona'):
         entries=entries.filter(persona_id=request.GET['persona']) if request.GET['persona'].isdigit() else entries.none()
-    if request.GET.get('kind') in ['diary','reflect','introspect','meditate','publish_talk','contribute','research_note']:
+    if request.GET.get('kind') in ['diary','reflect','envision','introspect','meditate','publish_talk','contribute','research_note']:
         entries=entries.filter(kind=request.GET['kind'])
     data.update(entries=Paginator(entries.order_by('-id'),20).get_page(request.GET.get('page')),
         projects=StudioProject.objects.filter(creator__in=conservation.production_personas()).select_related('creator').order_by('-id')[:30],

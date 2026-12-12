@@ -1,0 +1,13 @@
+{% extends 'studio/base.html' %}
+{% load tz %}
+{% block title %}Petition desk{% endblock %}
+{% block content %}
+{% timezone 'America/New_York' %}
+<h2>Petition desk</h2>
+<p>Private proposals from personas about their environment. Curiosity is sufficient motivation. Approval records your decision; implementation and permissions still require your action.</p>
+<p><a href="{% url 'studio_desk' %}">Activity desk and private Envision entries</a></p>
+<form method="get"><label>Status <select name="status"><option value="">All</option>{% for value,label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label> <button>Filter petitions</button></form>
+{% for p in petitions %}<article class="panel"><h3><a href="{% url 'petition_detail' p.pk %}">{{ p.title }}</a></h3><p>{{ p.persona.name }} · {{ p.get_status_display }} · Proposal revision {{ p.revision }} · {{ p.updated_at|date:'M j, g:i A T' }}</p></article>{% empty %}<p>No petitions here. There is no expectation that a persona propose a change.</p>{% endfor %}
+<p>{% if petitions.has_previous %}<a href="?page={{ petitions.previous_page_number }}&amp;status={{ selected_status|urlencode }}">Newer</a>{% endif %} · {{ petitions.number }} / {{ petitions.paginator.num_pages }} · {% if petitions.has_next %}<a href="?page={{ petitions.next_page_number }}&amp;status={{ selected_status|urlencode }}">Older</a>{% endif %}</p>
+{% endtimezone %}
+{% endblock %}

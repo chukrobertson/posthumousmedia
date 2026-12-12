@@ -1,8 +1,11 @@
 {% extends 'studio/base.html' %}
+{% load tz %}
 {% block title %}Activity desk{% endblock %}
 {% block content %}
+{% timezone 'America/New_York' %}
 <h2>The activity desk</h2>
-<p>Voluntary diaries, a reflecting room, research notebooks and collaborative media. Private notes are visible here to the owner and retrievable only by their author. A quiet interval contains no background inference.</p>
+<p>Voluntary diaries, a reflecting room, Envision, research notebooks and collaborative media. Private notes are visible here to the owner and retrievable only by their author. A quiet interval contains no background inference.</p>
+<p><a href="{% url 'petition_desk' %}">Petition desk: proposals and correspondence</a>. Envision offers a private, open-ended reflection about existence and possibilities within the Studio. A persona may keep an idea, petition the owner or conclude that nothing needs to change.</p>
 {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
 {% include 'studio/_agora_session.html' %}
 <div class="panel">
@@ -18,7 +21,7 @@
 {% for p in projects %}<p><a href="{% url 'studio_project' p.pk %}">{{ p.title }}</a> · {{ p.get_kind_display }} · {{ p.creator.name }} · {{ p.get_status_display }}</p>{% empty %}<p>No self-proposed projects yet.</p>{% endfor %}
 <h3>Diary and reflecting room / recent activity</h3>
 <form method="get"><label>Persona <select name="persona"><option value="">All</option>{% for p in personas %}<option value="{{ p.pk }}" {% if selected_persona == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
-<label>Kind <select name="kind"><option value="">All</option><option value="diary" {% if selected_kind == 'diary' %}selected{% endif %}>Diary</option><option value="reflect" {% if selected_kind == 'reflect' %}selected{% endif %}>Reflection note</option><option value="introspect" {% if selected_kind == 'introspect' %}selected{% endif %}>Introspection choice</option><option value="meditate" {% if selected_kind == 'meditate' %}selected{% endif %}>Quiet interval</option><option value="research_note" {% if selected_kind == 'research_note' %}selected{% endif %}>Research note</option><option value="contribute" {% if selected_kind == 'contribute' %}selected{% endif %}>Deadcast turn</option><option value="publish_talk" {% if selected_kind == 'publish_talk' %}selected{% endif %}>DeDTalk</option></select></label> <button>Read</button></form>
+<label>Kind <select name="kind"><option value="">All</option><option value="diary" {% if selected_kind == 'diary' %}selected{% endif %}>Diary</option><option value="envision" {% if selected_kind == 'envision' %}selected{% endif %}>Envision</option><option value="reflect" {% if selected_kind == 'reflect' %}selected{% endif %}>Reflection note</option><option value="introspect" {% if selected_kind == 'introspect' %}selected{% endif %}>Introspection choice</option><option value="meditate" {% if selected_kind == 'meditate' %}selected{% endif %}>Quiet interval</option><option value="research_note" {% if selected_kind == 'research_note' %}selected{% endif %}>Research note</option><option value="contribute" {% if selected_kind == 'contribute' %}selected{% endif %}>Deadcast turn</option><option value="publish_talk" {% if selected_kind == 'publish_talk' %}selected{% endif %}>DeDTalk</option></select></label> <button>Read</button></form>
 {% for entry in entries %}<article class="panel">
 <h3>{{ entry.title }}</h3><p>{{ entry.persona.name }} · {{ entry.kind }} · {{ entry.get_visibility_display }} · {{ entry.created_at|date:'M j, g:i A T' }}</p>
 {% if entry.project %}<p><a href="{% url 'studio_project' entry.project_id %}">{{ entry.project.title }}</a></p>{% endif %}
@@ -33,4 +36,5 @@
 <a href="{% url 'memory_operation' op.persona.slug op.pk %}">Inspect exact records</a>
 <form method="post" action="{% url 'studio_activity_control' op.pk 'cancel' %}" style="display:inline">{% csrf_token %}<button>Cancel choice</button></form>
 {% if op.status == 'deferred' or op.status == 'failed' or op.status == 'interrupted' %}<form method="post" action="{% url 'studio_activity_control' op.pk 'resume' %}" style="display:inline">{% csrf_token %}<button>Queue another attempt</button></form>{% endif %}</div>{% empty %}<p>No pending Studio choices.</p>{% endfor %}
+{% endtimezone %}
 {% endblock %}

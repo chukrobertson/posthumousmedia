@@ -256,3 +256,5 @@ details.rollback summary { cursor: pointer; color: var(--ink-dim); font-size: 13
 .live-new button { pointer-events:auto; box-shadow:0 3px 14px #0008; }
 [hidden] { display:none !important; }
 @media(max-width:680px) { .live-toolbar { align-items:flex-start; flex-direction:column; } }
+
+.petition-text { white-space:pre-wrap; overflow-wrap:anywhere; margin:12px 0 20px; }
