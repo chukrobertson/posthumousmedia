@@ -236,7 +236,7 @@ def unit_text():
     import sys
     def quote(value):return '"'+str(value).replace('\\','\\\\').replace('"','\\"').replace('%','%%')+'"'
     return '\n'.join(['[Unit]','Description=Posthumous Studio public feed publisher (no inference)','',
-        '[Service]','Type=simple','WorkingDirectory='+quote(settings.BASE_DIR),
+        '[Service]','Type=simple','WorkingDirectory='+str(settings.BASE_DIR).replace('%','%%'),
         'ExecStart='+quote(sys.executable)+' '+quote(settings.BASE_DIR/'manage.py')+' public_feed --watch',
         'Restart=on-failure','RestartSec=60','KillMode=control-group','TimeoutStopSec=40',
         'Nice=10','CPUQuota=20%','MemoryHigh=256M','MemoryMax=384M','TasksMax=16','NoNewPrivileges=yes','UMask=0077',''])
@@ -249,6 +249,12 @@ def service(action):
         path=Path.home()/'.config/systemd/user'/UNIT
         text=unit_text()
         if path.exists() and path.read_text()!=text:raise PublicationError('An existing publisher unit differs; inspect it before replacing it.')
+        artifact=RUNTIME/UNIT
+        atomic_write(artifact,text.encode())
+        try:
+            verified=subprocess.run(['systemd-analyze','--user','verify',str(artifact)],capture_output=True,text=True,timeout=15)
+        except (OSError,subprocess.TimeoutExpired) as exc:raise PublicationError('The publisher unit could not be validated.') from exc
+        if verified.returncode:raise PublicationError('The generated publisher unit did not pass systemd validation.')
         path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text)
         command=['systemctl','--user','daemon-reload']
     elif action=='status':command=['systemctl','--user','show',UNIT,'-p','ActiveState','--value']

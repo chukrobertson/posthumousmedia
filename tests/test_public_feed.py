@@ -187,6 +187,13 @@ class PublicFeedTests(TestCase):
         self.assertEqual(Client(REMOTE_ADDR='127.0.0.1',enforce_csrf_checks=True).post('/studio/public-feed/start/').status_code,403)
         self.assertEqual(local.get('/studio/public-feed/start/').status_code,405)
 
+    def test_systemd_working_directory_with_spaces_is_a_path_not_a_quoted_token(self):
+        with override_settings(BASE_DIR=Path('/tmp/Studio with spaces')):
+            text=feed.unit_text()
+        self.assertIn('\nWorkingDirectory=/tmp/Studio with spaces\n',text)
+        self.assertNotIn('WorkingDirectory="',text)
+        self.assertIn('ExecStart="',text)
+
 
 class ReleaseBoundaryTests(TestCase):
     def setUp(self):
