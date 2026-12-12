@@ -1,0 +1,31 @@
+{% extends 'studio/base.html' %}
+{% block title %}Living Diaries{% endblock %}
+{% block content %}
+<h2 class="page-title">The Living Diaries</h2>
+<p><a href="{% url 'studio_desk' %}?kind=diary">Read voluntary private diaries and the reflecting room</a></p>
+<p class="subtitle">Every living voice has a private chronicle. Their entries become memories, and their memories change who speaks next.</p>
+
+{% if series_list %}
+<div class="grid">
+  {% for s in series_list %}
+  <div class="card diary-card">
+    <div class="epithet">{{ s.persona.name }}</div>
+    <h3><a href="{% url 'diary_detail' s.slug %}">{{ s.title }}</a></h3>
+    <div class="meta">{{ s.entry_count }} entr{{ s.entry_count|pluralize:"y,ies" }}
+      {% if s.latest %} · last written {{ s.latest.created_at|date:"Y-m-d" }}{% else %} · awaiting a first entry{% endif %}</div>
+    <div class="card-actions">
+      <a href="{% url 'diary_detail' s.slug %}">Open diary</a>
+      {% if s.persona.is_summonable %}<a href="{% url 'seance_with_persona' s.persona.slug %}">Speak with {{ s.persona.name }}</a>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel">
+  <h3>No series yet</h3>
+  <p class="subtitle" style="margin:0;">
+    Invite a persona and their diary will appear here automatically.
+  </p>
+</div>
+{% endif %}
+{% endblock %}

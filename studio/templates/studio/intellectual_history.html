@@ -1,0 +1,178 @@
+{% extends 'studio/base.html' %}
+{% block title %}{{ persona.name }} · Intellectual history{% endblock %}
+{% block content %}
+<h2 class="page-title">{{ persona.name }} · Intellectual history</h2>
+<p class="subtitle">One memory architecture. Many intellectual identities.</p>
+{% if is_experimental %}<p class="badge pending">Experimental instance · retained for comparison</p>{% endif %}
+<p><a href="{% url 'persona_detail' persona.slug %}">← Return to persona</a></p>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<div class="panel">
+  <h3>{% if historical_modes %}Historical experiment settings{% else %}Memory capabilities{% endif %}</h3>
+  {% if not historical_modes %}<p>Conserved encounters, automatic retrieval, optional recollection, Persona Conservator consolidation, and optional introspection. Interpretation may remain unchanged or deferred.</p>{% endif %}
+  <p class="subtitle">Original encounters remain conserved. Continuity is a revisable interpretation. Existing operations keep the configuration they began with.</p>
+  <details><summary>Processing limits{% if historical_modes %} & historical configuration{% endif %}</summary>
+  <form method="post" action="{% url 'memory_configure' persona.slug %}">{% csrf_token %}
+    {% if historical_modes %}<label>Historical architecture <select name="mode">
+      <option value="legacy" {% if mode == 'legacy' %}selected{% endif %}>Legacy Archivist</option>
+      <option value="passive" {% if mode == 'passive' %}selected{% endif %}>Passive Conservation</option>
+      <option value="conservator" {% if mode == 'conservator' %}selected{% endif %}>Persona Conservator</option>
+      <option value="introspective" {% if mode == 'introspective' %}selected{% endif %}>Introspective Conservation</option>
+    </select></label>{% endif %}
+    <label>Context character budget <input name="context_chars" type="number" min="6000" max="48000" value="{{ config.context_chars }}" required></label>
+    <label>Memory response token limit <input name="output_tokens" type="number" min="256" max="4096" value="{{ config.output_tokens }}" required></label>
+    <label>Recollection requests per operation <input name="max_tool_calls" type="number" min="0" max="6" value="{{ config.max_tool_calls }}" required></label>
+    <p class="small">Long-form works keep the Studio writing limit; these limits govern memory review and conversation.</p>
+    <button type="submit">Save memory limits</button>
+  </form></details>
+</div>
+<div class="panel">
+  <h3>Introspection</h3>
+  <p class="subtitle">The deliberating and conserving perspectives share this persona's identity. This session has three turns, bounded recollection, and no requirement for agreement or revision.</p>
+  <form id="introspection-form">{% csrf_token %}
+    <label>Question <textarea name="question" maxlength="2000" rows="3" placeholder="Which uncertainties may have been lost in my recent continuity?"></textarea></label>
+    <label><input type="checkbox" name="publish" style="width:auto;"> Permit a revised continuity version if supported</label>
+    <button type="submit" {% if not config.introspection_enabled %}disabled{% endif %}>Begin introspection</button>
+    {% if not config.introspection_enabled %}<p class="small">This historical experimental configuration did not enable introspection.</p>{% endif %}
+  </form>
+</div>
+<div class="panel">
+  <h3>Conserved encounters</h3>
+  <form method="get"><label>Search encounters <input name="q" value="{{ query }}"></label><button>Search</button></form>
+  <ul class="plain">{% for encounter in encounters %}<li>
+    <strong>#{{ encounter.pk }} · {{ encounter.label }}</strong> · {{ encounter.occurred_at|date:"Y-m-d H:i" }} · {{ encounter.status }}
+    <p class="small">Input: {{ encounter.input_text|truncatechars:180 }}</p>
+    <p>{{ encounter.output_text|truncatechars:250 }}</p>
+    <button type="button" data-record="{{ encounter.pk }}">Recover original & provenance</button>
+  </li>{% empty %}<li>No encounters conserved yet.</li>{% endfor %}</ul>
+  <p>{% if encounters.has_previous %}<a href="?q={{ query|urlencode }}&encounters={{ encounters.previous_page_number }}">Previous encounters</a>{% endif %}
+    Page {{ encounters.number }} / {{ encounters.paginator.num_pages }}
+    {% if encounters.has_next %}<a href="?q={{ query|urlencode }}&encounters={{ encounters.next_page_number }}">Next encounters</a>{% endif %}</p>
+</div>
+<div class="panel">
+  <h3>Continuity versions</h3>
+  <form method="get"><label>Earlier version <input type="number" name="left" min="1" required></label>
+    <label>Later version <input type="number" name="right" min="1" required></label><button>Compare versions</button></form>
+  {% if comparison %}<pre class="memory-card">{% if comparison.error %}{{ comparison.error }}{% else %}{{ comparison.diff }}{% endif %}</pre>{% if comparison.next_offset %}<a href="?left={{ comparison.left.version }}&right={{ comparison.right.version }}&offset={{ comparison.next_offset }}">Next comparison excerpt</a>{% endif %}{% endif %}
+  {% for card in cards %}<details><summary>v{{ card.version }} · {{ card.event_label }} · {{ card.updated_at|date:"Y-m-d H:i" }} · {{ card.mode }}</summary>
+    <div class="memory-card">{{ card.summary }}</div>
+    <p class="small">Parent: {{ card.parent_id|default:"unknown / not recorded" }} · Model: {{ card.model|default:"not recorded" }}</p>
+    <pre class="memory-card">{{ card.provenance|default:"Historical provenance unavailable; no lineage has been invented." }}</pre>
+    <button type="button" data-sources="{{ card.version }}">Examine source encounters</button>
+  </details>{% empty %}<p>No continuity cards.</p>{% endfor %}
+  <p>{% if cards.has_previous %}<a href="?cards={{ cards.previous_page_number }}">Earlier page</a>{% endif %}
+    Page {{ cards.number }} / {{ cards.paginator.num_pages }}
+    {% if cards.has_next %}<a href="?cards={{ cards.next_page_number }}">Older versions</a>{% endif %}</p>
+</div>
+<div class="panel">
+  <h3>Pending work & operations</h3>
+  <p><a href="?pending=1">Pending: {{ pending_count }}</a> · <a href="?">All operations</a></p>
+  <button id="queue-pending" type="button">Queue up to four unprocessed encounters</button>
+  <p class="subtitle">Inspect submitted context, requests, returned excerpts, disagreements, model statistics, and errors. A queued operation can be run explicitly. Cancel preserves earlier continuity and the original encounter.</p>
+  <div id="operation-status" role="status" aria-live="polite"></div>
+  <ul class="plain">{% for op in operations %}<li>
+    <strong>#{{ op.pk }} · {{ op.kind }}</strong> · {{ op.status }} · {{ op.mode }} · {{ op.model }}
+    <button type="button" data-operation="{{ op.pk }}">Inspect</button>
+    {% if op.status == 'queued' %}<button type="button" data-action="defer" data-id="{{ op.pk }}">Defer</button><button type="button" data-action="run" data-id="{{ op.pk }}">Run</button>{% endif %}
+    {% if op.status == 'running' or op.status == 'queued' or op.status == 'deferred' %}<button type="button" data-action="cancel" data-id="{{ op.pk }}">Cancel</button>{% endif %}
+    {% if op.status == 'running' %}<button type="button" data-action="recover" data-id="{{ op.pk }}">Recover interrupted worker</button>{% endif %}
+    {% if op.status == 'failed' or op.status == 'interrupted' or op.status == 'cancelled' or op.status == 'conflict' or op.status == 'deferred' %}{% if not op.parameters.fork_inherited %}<button type="button" data-action="retry" data-id="{{ op.pk }}">Resume / queue retry</button>{% endif %}{% endif %}
+    {% if op.error %}<p>{{ op.error }}</p>{% endif %}
+  </li>{% empty %}<li>No memory operations yet.</li>{% endfor %}</ul>
+  <p>{% if operations.has_previous %}<a href="?operations={{ operations.previous_page_number }}">Newer operations</a>{% endif %}
+    Page {{ operations.number }} / {{ operations.paginator.num_pages }}
+    {% if operations.has_next %}<a href="?operations={{ operations.next_page_number }}">Older operations</a>{% endif %}</p>
+  <button id="cancel-current" type="button" hidden>Cancel current operation</button>
+  <button id="refresh-operation" type="button" hidden>Refresh operation</button>
+  <pre id="operation-result" class="memory-card" hidden></pre>
+  <pre id="history-result" class="memory-card" style="max-height:42rem;overflow:auto;white-space:pre-wrap;"></pre>
+  <button id="next-record" type="button" hidden>Next page / excerpt</button>
+</div>
+<div class="panel">
+  <h3>Recollection history</h3>
+  {% for event in recollections %}<details><summary>Operation #{{ event.operation_id }} · {{ event.request.tool }} · {{ event.status }}</summary><pre class="memory-card">{{ event }}</pre></details>{% empty %}<p>No persona-initiated history calls recorded.</p>{% endfor %}
+</div>
+<p><a href="{% url 'home' %}?experiments=1">Inspect experimental personas and comparisons</a></p>
+{% if is_experimental %}<div class="panel">
+  <h3>Fork an experimental instance</h3>
+  <p class="subtitle">Copies the current intellectual history, corpus, continuity, and conserved records. Future continuity and configuration are independent. Historical shared encounters retain their original speakers and provenance.</p>
+  <form method="post" action="{% url 'memory_fork' persona.slug %}">{% csrf_token %}
+    <label>Instance name <input name="name" maxlength="200" required placeholder="{{ persona.name }} · Passive trial"></label>
+    <label>Architecture <select name="mode"><option value="passive">Passive Conservation</option><option value="legacy">Legacy Archivist</option><option value="conservator">Persona Conservator</option><option value="introspective">Introspective Conservation</option></select></label>
+    <button>Fork current history</button>
+  </form>
+</div>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const base = '{% url "experimental_memory" persona.slug %}';
+  const result = document.getElementById('history-result');
+  const status = document.getElementById('operation-status');
+  const next = document.getElementById('next-record');
+  let current = null, nextQuery = null;
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  async function read(response) {
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    return data;
+  }
+  async function inspect(id) {
+    current = id;
+    const data = await read(await fetch(`${base}operation/${id}/`));
+    result.textContent = JSON.stringify(data, null, 2);
+    const outcome = document.getElementById('operation-result');
+    outcome.hidden = !Object.keys(data.result || {}).length;
+    outcome.textContent = JSON.stringify(data.result, null, 2);
+    status.textContent = `Operation #${id}: ${data.status}`;
+    document.getElementById('cancel-current').hidden = !['queued','running'].includes(data.status);
+    document.getElementById('refresh-operation').hidden = false;
+    next.hidden = true;
+    return data;
+  }
+  async function history(query) {
+    const data = await read(await fetch(`${base}history/?${new URLSearchParams(query)}`));
+    result.textContent = JSON.stringify(data, null, 2);
+    nextQuery = data.next_offset === null || data.next_offset === undefined ? null : {...query, offset: data.next_offset};
+    next.hidden = !nextQuery;
+    result.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+  async function action(id, actionName) {
+    current = id;
+    let timer;
+    if (actionName === 'run') {
+      status.textContent = `Running operation #${id}…`;
+      document.getElementById('cancel-current').hidden = false;
+      timer = setInterval(() => inspect(id).catch(e => status.textContent=e.message), 2000);
+    }
+    try {
+      await read(await fetch(`${base}operation/${id}/${actionName}/`, {method:'POST', headers:{'X-CSRFToken':csrf}}));
+      await inspect(id);
+    } finally { if (timer) clearInterval(timer); }
+  }
+  document.addEventListener('click', event => {
+    const el = event.target.closest('button'); if (!el) return;
+    let promise;
+    if (el.dataset.record) promise = history({tool:'record', kind:'encounter', id:el.dataset.record, offset:0});
+    if (el.dataset.sources) promise = history({tool:'sources', version:el.dataset.sources, offset:0});
+    if (el.dataset.operation) promise = inspect(el.dataset.operation);
+    if (el.dataset.action) promise = action(el.dataset.id, el.dataset.action);
+    if (promise) promise.catch(error => status.textContent = error.message);
+  });
+  document.getElementById('introspection-form').addEventListener('submit', async event => {
+    event.preventDefault(); const button=event.target.querySelector('button'); button.disabled=true;
+    try {
+      const op = await read(await fetch(`${base}introspect/`, {method:'POST', body:new FormData(event.target)}));
+      await action(op.id, 'run');
+    } catch(error) { status.textContent=error.message; } finally { button.disabled=false; }
+  });
+  document.getElementById('queue-pending').onclick = async () => {
+    try { const op = await read(await fetch(`${base}pending/`, {method:'POST',headers:{'X-CSRFToken':csrf}}));
+      if (op.id) await inspect(op.id); else status.textContent='No unprocessed encounters.';
+    } catch(e) { status.textContent=e.message; }
+  };
+  document.getElementById('cancel-current').onclick = () => action(current, 'cancel').catch(e=>status.textContent=e.message);
+  document.getElementById('refresh-operation').onclick = () => inspect(current).catch(e=>status.textContent=e.message);
+  next.onclick = () => history(nextQuery).catch(e=>status.textContent=e.message);
+})();
+</script>
+{% endblock %}

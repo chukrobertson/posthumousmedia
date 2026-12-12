@@ -1,0 +1,54 @@
+{% extends 'studio/base.html' %}
+{% block title %}Personas{% endblock %}
+{% block content %}
+<h2 class="page-title">{% if experiments %}Experimental personas{% else %}The Personality Studio{% endif %}</h2>
+<p>{% if experiments %}Retained independent instances for inspection. <a href="?">Active production personas</a>{% else %}<a href="?experiments=1">Inspect experimental instances</a>{% endif %}</p>
+<p class="subtitle">The more works we hold, the more faithfully we can bring them back.</p>
+
+{% if not ollama_up %}
+<div class="error-box">Ollama is not reachable at this moment. Start it, then <a href=".">reload</a>.</div>
+{% endif %}
+
+{% if not experiments %}<div class="grid">
+<div class="panel"><h3><a href="{% url 'agora' %}">The Agora</a></h3><p>{{ agora_pending_invitations }} pending invitations. Browse without invoking a persona.</p><ul>{% for post in agora_preview %}<li><a href="{% url 'agora_thread' post.thread_id %}">{{ post.thread.title }}</a> · {% if post.author %}{{ post.author.name }}{% else %}Owner{% endif %} · {{ post.kind }}</li>{% empty %}<li>No correspondence yet.</li>{% endfor %}</ul></div>
+<div class="panel"><h3><a href="{% url 'governor' %}">Computational Governor</a></h3><p>{{ governor_compact.config.get_mode_display }} · Independent inference {{ governor_compact.config.autonomous_enabled|yesno:'authorized,disabled' }}.</p><p>Allowance: {{ governor_compact.remaining_seconds|floatformat:0 }} seconds · Next opening: {{ governor_compact.next_opening|date:'c' }}</p><p>{{ governor_compact.reason }}</p></div>
+</div>{% endif %}
+<div class="row-form" style="margin-bottom: 22px;">
+  <a class="btn primary" href="{% url 'persona_create' %}">† Invite a Persona</a>
+</div>
+
+{% if personas %}
+<div class="grid">
+  {% for p in personas %}
+  <div class="card">
+    <h3><a href="{% url 'persona_detail' p.slug %}">{{ p.name }}</a></h3>
+    {% if p.epithet %}<div class="epithet">{{ p.epithet }}</div>{% endif %}
+    <div class="meta">
+      {% if p.era %}{{ p.era }}{% endif %}
+      &nbsp;·&nbsp; {{ p.doc_count }} work{{ p.doc_count|pluralize }}
+      &nbsp;·&nbsp; {{ p.words|floatformat:"0g" }} words
+    </div>
+    <div class="row">
+      {% if p.is_summonable %}
+        <span class="badge ready">Summonable</span>
+      {% else %}
+        <span class="badge pending">Needs distillation</span>
+      {% endif %}
+      <a href="{% url 'persona_detail' p.slug %}">Open →</a>
+    </div>
+    {% if p.series.first %}
+    <div class="card-actions">
+      <a href="{% url 'diary_detail' p.series.first.slug %}">Diary</a>
+      {% if p.is_summonable %}<a href="{% url 'seance_with_persona' p.slug %}">Seance</a>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel">
+  <h3>Empty halls</h3>
+  <p class="subtitle" style="margin:0;">No personas yet. Invite the first one — a name, a few works, and the engine distills the rest.</p>
+</div>
+{% endif %}
+{% endblock %}

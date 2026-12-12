@@ -1,0 +1,154 @@
+{% extends 'studio/base.html' %}
+{% block title %}Ancient & Esoteric Text Archive{% endblock %}
+{% block content %}
+<h2 class="page-title">Ancient &amp; Esoteric Text Archive</h2>
+<p class="subtitle">Versioned manuscripts, textual families, editions, and translations for linked personas. Nothing enters their research context until you approve it.</p>
+
+<div class="archive-stats">
+  <div class="panel"><strong>{{ work_count }}</strong><span>works and witnesses</span></div>
+  <div class="panel"><strong>{{ approved_count }}</strong><span>approved editions</span></div>
+  <div class="panel"><strong>{{ pending_count }}</strong><span>awaiting review</span></div>
+</div>
+
+<div class="panel archive-rule">
+  <h3>The archive’s rule</h3>
+  <p>A manuscript is a physical witness. A textual family is not one fixed book. A reconstructed composition is a scholarly model. A translation is an editor’s argument. The archive keeps those layers separate and never turns attribution into authorship.</p>
+</div>
+
+<h3 class="section-title">Source watch</h3>
+<div class="panel">
+  <form method="post" action="{% url 'ancient_sources_check_all' %}" class="archive-check-all">
+    {% csrf_token %}
+    <button type="submit">Check all active sources</button>
+    <span class="small">Checks official update surfaces; changed material still requires review.</span>
+  </form>
+  <ul class="plain archive-sources">
+    {% for source in sources %}
+    <li>
+      <div class="doc-row">
+        <div>
+          <strong>{{ source.name }}</strong>
+          <span class="badge dim">{{ source.get_kind_display }}</span>
+          {% if not source.active %}<span class="badge dim">manual watch</span>{% endif %}
+          <div class="small">
+            {{ source.text_count }} records ·
+            {% if source.last_checked_at %}checked {{ source.last_checked_at|date:"Y-m-d H:i" }}{% else %}not checked yet{% endif %}
+            {% if source.last_changed_at %} · changed {{ source.last_changed_at|date:"Y-m-d H:i" }}{% endif %}
+          </div>
+          {% if source.license_note %}<div class="small">{{ source.license_note }}</div>{% endif %}
+          {% if source.last_error %}<div class="source-error">{{ source.last_error }}</div>{% endif %}
+        </div>
+        <div class="card-actions">
+          {% if source.homepage_url %}<a href="{{ source.homepage_url }}" target="_blank" rel="noopener">Open source ↗</a>{% endif %}
+          {% if source.watch_url %}<form method="post" action="{% url 'ancient_source_check' source.pk %}">
+            {% csrf_token %}<button type="submit">Check</button>
+          </form>{% endif %}
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <details class="rollback">
+    <summary>Add another scholarly source</summary>
+    <form method="post" action="{% url 'ancient_source_add' %}" class="archive-form">
+      {% csrf_token %}
+      <div class="row-form">
+        <div class="field"><label>Name</label><input name="name" required></div>
+        <div class="field"><label>Kind</label><select name="kind">{% for value, label in source_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      </div>
+      <label>Homepage</label><input type="url" name="homepage_url">
+      <label>Update page, API endpoint, or manifest</label><input type="url" name="watch_url">
+      <label>License and reuse note</label><textarea name="license_note" rows="2"></textarea>
+      <button type="submit">Add source</button>
+    </form>
+  </details>
+</div>
+
+{% if pending %}
+<h3 class="section-title">New and revised translations — review inbox</h3>
+<div class="grid">
+  {% for revision in pending %}
+  <article class="card review-card">
+    <h3>{{ revision.work.title }}</h3>
+    <div class="epithet">{{ revision.work.source.name }} · {{ revision.work.external_id }} · revision {{ revision.revision_number }}</div>
+    <div class="meta">{{ revision.work.language|default:"Language not recorded" }}{% if revision.editor %} · {{ revision.editor }}{% endif %}</div>
+    {% if revision.work.attribution_note %}<p>{{ revision.work.attribution_note }}</p>{% endif %}
+    <details class="rollback"><summary>Inspect edition text</summary><div class="archive-excerpt">{% if revision.edition_text %}<strong>Edition text</strong>
+{{ revision.edition_text|truncatechars:4000 }}
+
+{% endif %}{% if revision.transliteration %}<strong>Transliteration</strong>
+{{ revision.transliteration|truncatechars:4000 }}
+
+{% endif %}{% if revision.translation %}<strong>Translation</strong>
+{{ revision.translation|truncatechars:4000 }}{% endif %}</div></details>
+    <div class="review-actions">
+      <form method="post" action="{% url 'ancient_revision_review' revision.pk %}">{% csrf_token %}<input type="hidden" name="status" value="approved"><button class="primary" type="submit">Approve</button></form>
+      <form method="post" action="{% url 'ancient_revision_review' revision.pk %}">{% csrf_token %}<input type="hidden" name="status" value="rejected"><button class="danger" type="submit">Reject</button></form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h3 class="section-title">Add an edition or translation</h3>
+<div class="panel">
+  <form method="post" action="{% url 'ancient_text_add' %}" class="archive-form">
+    {% csrf_token %}
+    <div class="row-form">
+      <div class="field"><label>Scholarly source</label><select name="source_id" required>{% for source in sources %}<option value="{{ source.pk }}">{{ source.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Stable source ID</label><input name="external_id" placeholder="P346194 or ETCSL 4.07.2" required></div>
+    </div>
+    <label>Title</label><input name="title" required>
+    <div class="row-form">
+      <div class="field"><label>Record type</label><select name="record_type">{% for value, label in record_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Tradition</label><input name="tradition" placeholder="Classical Hermetica, Kabbalah, European alchemy…"></div>
+    </div>
+    <div class="three-col">
+      <div><label>Language</label><input name="language" placeholder="Sumerian"></div>
+      <div><label>Period</label><input name="period" placeholder="Old Babylonian"></div>
+      <div><label>Genre</label><input name="genre" placeholder="Hymn, account, omen…"></div>
+    </div>
+    <label>Provenance</label><input name="provenance" placeholder="Excavation site, collection, manuscript witness">
+    <label>Attribution note</label><textarea name="attribution_note" rows="2" placeholder="Anonymous, attributed, disputed, or conventional authorship"></textarea>
+    <div class="row-form">
+      <div class="field"><label>Editor or translator</label><input name="editor"></div>
+      <div class="field"><label>Edition/revision date</label><input name="source_date"></div>
+    </div>
+    <label>Edition note</label><textarea name="edition_note" rows="2" placeholder="Manuscripts used, uncertainties, edition details"></textarea>
+    <label>Edition text <span class="small">(for an original-language or already-English edition)</span></label><textarea name="edition_text" rows="9"></textarea>
+    <label>Transliteration</label><textarea name="transliteration" rows="7"></textarea>
+    <label>Translation</label><textarea name="translation" rows="9"></textarea>
+    <label>Source URL</label><input type="url" name="source_url">
+    <label>Rights note</label><textarea name="rights_note" rows="2"></textarea>
+    <label>Make approved editions retrievable by</label>
+    <div class="checklist">{% for persona in personas %}<label><input type="checkbox" name="persona_ids" value="{{ persona.pk }}">{{ persona.name }}</label>{% endfor %}</div>
+    <button type="submit" class="primary" style="margin-top:14px;">Send to review inbox</button>
+  </form>
+</div>
+
+<h3 class="section-title">Archive catalogue</h3>
+<form method="get" class="row-form archive-search">
+  <div class="field"><input type="search" name="q" value="{{ query }}" placeholder="Search title, ID, language, period, provenance, translation…"></div>
+  <div class="field"><select name="tradition"><option value="">All traditions</option>{% for value in traditions %}<option value="{{ value }}" {% if value == selected_tradition %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
+  <button type="submit">Search</button>
+</form>
+<ul class="plain">
+  {% for work in works %}
+  <li>
+    <div class="doc-row">
+      <div>
+        <strong>{{ work.title }}</strong>
+        <div class="small">{{ work.source.name }} · {{ work.external_id }} · {{ work.get_record_type_display }}{% if work.tradition %} · {{ work.tradition }}{% endif %}{% if work.language %} · {{ work.language }}{% endif %}{% if work.period %} · {{ work.period }}{% endif %}{% if work.genre %} · {{ work.genre }}{% endif %}</div>
+        {% if work.attribution_note %}<div class="small">{{ work.attribution_note }}</div>{% endif %}
+        <div class="small">Linked: {% for persona in work.linked_personas.all %}{{ persona.name }}{% if not forloop.last %}, {% endif %}{% empty %}Keeper only when newly ingested{% endfor %}</div>
+      </div>
+      {% if work.source_url %}<a href="{{ work.source_url }}" target="_blank" rel="noopener">Source ↗</a>{% endif %}
+    </div>
+    <details class="rollback"><summary>{% if work.revisions.count %}{{ work.revisions.count }} preserved revision{{ work.revisions.count|pluralize }}{% else %}Catalogue record — edition text not yet imported{% endif %}</summary>
+      {% for revision in work.revisions.all %}<div class="revision-line"><span class="badge {% if revision.status == 'approved' %}ready{% elif revision.status == 'pending' %}pending{% else %}dim{% endif %}">{{ revision.get_status_display }}</span> revision {{ revision.revision_number }}{% if revision.editor %} · {{ revision.editor }}{% endif %}{% if revision.source_date %} · {{ revision.source_date }}{% endif %}</div>{% endfor %}
+    </details>
+  </li>
+  {% empty %}<li>No archive records match this search.</li>{% endfor %}
+</ul>
+{% endblock %}

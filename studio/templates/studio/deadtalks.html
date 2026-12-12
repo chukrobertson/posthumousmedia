@@ -1,0 +1,63 @@
+{% extends 'studio/base.html' %}
+{% block title %}DeAd Talks{% endblock %}
+{% block content %}
+<h2 class="page-title">DeAd Talks</h2>
+<p><a href="{% url 'studio_desk' %}">Self-proposed research projects and DeDTalk scripts</a></p>
+<p class="subtitle">Ideas worth spreading — from people who are no longer spreading anything.</p>
+
+<div class="panel">
+  <h3>Stage</h3>
+  <div class="field" style="max-width:420px;">
+    <label>Speaker</label>
+    <select id="speaker">
+      {% for p in personas %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label>Topic</label>
+    <input id="topic" placeholder="What your mother never told you about immortality">
+  </div>
+  <label class="research-toggle">
+    <input id="talk-research-web" type="checkbox" checked>
+    Research the living web before writing
+  </label>
+  <button id="run-talk" class="primary">Raise the Lectern</button>
+</div>
+
+<div id="talk-phase" class="phase-line"></div>
+<div id="talk-out" class="output" style="display:none;"></div>
+
+{% if talks %}
+<h3 class="section-title">Past performances</h3>
+<ul class="plain">
+  {% for t in talks %}
+  <li>
+    <strong>{{ t.title }}</strong>
+    <div class="small">{% for p in t.personas.all %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+      · {{ t.created_at|date:"Y-m-d" }} · <code>{{ t.filename }}</code></div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<script>
+document.getElementById('run-talk').addEventListener('click', () => {
+  const topic = document.getElementById('topic').value.trim();
+  if (!topic) return toast('Give the talk a topic.');
+  const output = document.getElementById('talk-out');
+  output.style.display = 'block';
+  runStream({
+    button: document.getElementById('run-talk'),
+    url: '/api/deadtalk/run/',
+    data: {
+      persona_id: parseInt(document.getElementById('speaker').value, 10),
+      topic,
+      research_web: document.getElementById('talk-research-web').checked,
+    },
+    output,
+    phase: document.getElementById('talk-phase'),
+    onDone: (p) => toast(`Talk saved → ${p.file_path}`),
+  });
+});
+</script>
+{% endblock %}

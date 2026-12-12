@@ -1,0 +1,60 @@
+name: Public reading room
+on:
+  push:
+    branches: [main]
+    paths: ['pages/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read the public-only snapshot branch
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: public-feed
+          path: public-snapshot
+          persist-credentials: false
+      - name: Assemble static reader (no Studio database or runtime)
+        env:
+          READING_ROOM_REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, shutil
+          root = pathlib.Path('_site')
+          shutil.copytree('pages', root)
+          public = pathlib.Path('public-snapshot')
+          if (public / 'feed.json').is_file():
+              shutil.copy2(public / 'feed.json', root / 'data/feed.json')
+              if (public / 'rss.xml').is_file():
+                  shutil.copy2(public / 'rss.xml', root / 'data/rss.xml')
+              if (public / 'archive').is_dir():
+                  shutil.copytree(public / 'archive', root / 'data/archive', dirs_exist_ok=True)
+          repository = os.environ['READING_ROOM_REPOSITORY']
+          (root / 'site-config.json').write_text(json.dumps({
+              'repository': repository,
+              'feed_base': 'https://raw.githubusercontent.com/' + repository + '/public-feed/'
+          }))
+          (root / '.nojekyll').touch()
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment

@@ -1,0 +1,393 @@
+{% extends 'studio/base.html' %}
+{% block title %}{{ persona.name }}{% endblock %}
+{% block content %}
+<h2 class="page-title">{{ persona.name }}</h2>
+<p class="subtitle">
+  {% if persona.epithet %}{{ persona.epithet }} · {% endif %}{{ persona.era|default:"era unknown" }}
+  · {{ persona.documents.count }} work{{ persona.documents.count|pluralize }}
+  · {{ persona.corpus_word_count }} words
+</p>
+
+{% if is_experimental %}<p class="badge pending">Experimental instance · history retained for comparison</p>{% endif %}
+<div class="persona-actions">
+  <a class="btn" href="{% url 'studio_desk' %}?persona={{ persona.pk }}">Private writing & activities</a>
+  <a class="btn" href="{% url 'memory_workspace' persona.slug %}">Intellectual history & memory</a>
+  {% if diary %}<a class="btn primary" href="{% url 'diary_detail' diary.slug %}">Open {{ persona.name }}'s Diary</a>{% endif %}
+  {% if persona.is_summonable %}<a class="btn" href="{% url 'seance_with_persona' persona.slug %}">Begin a Seance</a>{% endif %}
+</div>
+
+<div class="panel">
+  <h3>Persistent afterlife memory
+    {% if memory_card %}<span class="badge dim">v{{ memory_card.version }}</span>{% endif %}
+  </h3>
+  {% if memory_card %}
+    <div class="memory-card">{{ memory_card.summary }}</div>
+    {% if memory_cards|length > 1 %}
+    <details class="rollback">
+      <summary>Earlier memories</summary>
+      {% for c in memory_cards %}
+        {% if not forloop.first %}
+        <details><summary>v{{ c.version }} · {{ c.event_label }} · {{ c.updated_at|date:"Y-m-d H:i" }}</summary>
+          <div class="memory-card" style="margin-top:8px;">{{ c.summary }}</div>
+        </details>
+        {% endif %}
+      {% endfor %}
+    </details>
+    {% endif %}
+  {% else %}
+    <p class="subtitle" style="margin:0;">Memory will awaken when this persona is distilled.</p>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h3>Persona Card</h3>
+  {% if persona.persona_card %}
+    <div class="memory-card">{{ persona.persona_card }}</div>
+  {% else %}
+    <p class="subtitle" style="margin:0 0 10px;">No persona card yet. Add works below, then distill.</p>
+  {% endif %}
+  <div style="margin-top:12px;">
+    <button id="build-card" class="primary">{% if persona.persona_card %}Re-distill Persona{% else %}Distill Persona from Corpus{% endif %}</button>
+  </div>
+  <div id="build-phase" class="phase-line"></div>
+  <div id="build-out" class="output" style="display:none;"></div>
+</div>
+
+<div class="panel corpus-health">
+  <div class="corpus-health-head">
+    <h3>Voice corpus</h3>
+    <span><strong>{{ corpus_profile.primary_words }}</strong> / {{ corpus_profile.target_words }} primary-source words</span>
+  </div>
+  <div class="progress-track" aria-label="Primary-source corpus progress">
+    <span style="width:{{ corpus_profile.percent }}%"></span>
+  </div>
+  <p class="subtitle corpus-guidance">{{ corpus_profile.guidance }}</p>
+  <div class="small">{{ corpus_profile.primary_count }} primary voice work{{ corpus_profile.primary_count|pluralize }}
+    {% if corpus_profile.uncertain_count %} · {{ corpus_profile.uncertain_count }} source{{ corpus_profile.uncertain_count|pluralize }} awaiting authorship review{% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <h3>Corpus — works we hold</h3>
+  {% if persona.documents.all %}
+  <ul class="plain">
+    {% for doc in persona.documents.all %}
+    <li>
+      <div class="doc-row">
+        <div>
+          <strong>{{ doc.title }}</strong>
+          <div class="small"><span class="src">{{ doc.get_source_type_display }}</span>
+            {% if doc.source_ref %} · {{ doc.source_ref }}{% endif %} · {{ doc.word_count }} words · {{ doc.imported_at|date:"Y-m-d" }}</div>
+          <label class="role-label">Use for
+            <select class="role-select" onchange="setDocumentRole({{ doc.pk }}, this.value)">
+              <option value="primary" {% if doc.source_role == 'primary' %}selected{% endif %}>Primary voice</option>
+              <option value="uncertain" {% if doc.source_role == 'uncertain' %}selected{% endif %}>Needs review</option>
+              <option value="context" {% if doc.source_role == 'context' %}selected{% endif %}>Biographical context</option>
+            </select>
+          </label>
+        </div>
+        <button class="danger" onclick="deleteDoc({{ doc.pk }})">✕</button>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="subtitle" style="margin:0;">Nothing yet. Import below.</p>
+  {% endif %}
+</div>
+
+<div class="panel voice-finder">
+  <h3>Voice Source Finder</h3>
+  <p class="subtitle">Search public collections together. Results are ranked toward material that preserves {{ persona.name }}'s own language: diaries, letters, interviews, speeches, notebooks, memoirs, and authored works.</p>
+  <div class="row-form">
+    <div class="field">
+      <label>Person, title, or material type</label>
+      <input id="research-query" value="{{ persona.name }}" placeholder="{{ persona.name }} letters">
+    </div>
+    <button id="research-search" class="primary">Search for Their Voice</button>
+  </div>
+  <div class="research-tips small">
+    Try the name alone first, then searches such as <em>{{ persona.name }} letters</em>, <em>interviews</em>, or <em>diary</em>.
+    Review authorship and rights before importing; archival availability does not itself establish public-domain status.
+  </div>
+  <div id="research-status" class="phase-line"></div>
+  <div id="research-results"></div>
+  <button id="research-import" class="primary" style="display:none; margin-top:14px;">Import Selected Full Texts</button>
+</div>
+
+<div class="panel">
+  <h3>Other ways to add works</h3>
+  <details>
+    <summary>Stanford Encyclopedia of Philosophy</summary>
+    <div class="row-form" style="margin-top:12px;">
+      <div class="field">
+        <label>Entry slug (e.g. <code>ada-lovelace</code>)</label>
+        <input id="sep-slug" placeholder="ada-lovelace">
+      </div>
+      <button onclick="importSep()">Fetch Entry</button>
+    </div>
+  </details>
+  <details>
+    <summary>Project Gutenberg</summary>
+    <div class="row-form" style="margin-top:12px;">
+      <div class="field">
+        <label>Author or title search</label>
+        <input id="pg-query" placeholder="Ada Lovelace">
+      </div>
+      <button onclick="gutenbergSearch()">Search</button>
+    </div>
+    <div id="pg-results" style="margin-top:10px;"></div>
+  </details>
+  <details>
+    <summary>Paste text</summary>
+    <div class="field">
+      <label>Title</label>
+      <input id="paste-title" placeholder="Interview transcript, notes…">
+    </div>
+    <div class="field">
+      <textarea id="paste-text" rows="5"></textarea>
+    </div>
+    <div class="field compact-field">
+      <label>Whose voice is this?</label>
+      <select id="paste-role">
+        <option value="primary">The persona's own words</option>
+        <option value="uncertain" selected>Needs review</option>
+        <option value="context">Context written by someone else</option>
+      </select>
+    </div>
+    <button onclick="pasteText()">Add to Corpus</button>
+  </details>
+  <details>
+    <summary>Fetch a URL</summary>
+    <div class="row-form" style="margin-top:12px;">
+      <div class="field">
+        <label>URL</label>
+        <input id="url-input" placeholder="https://…">
+      </div>
+      <button onclick="importUrl()">Fetch &amp; Add</button>
+    </div>
+    <div class="field compact-field">
+      <label>Whose voice is on the page?</label>
+      <select id="url-role">
+        <option value="primary">The persona's own words</option>
+        <option value="uncertain" selected>Needs review</option>
+        <option value="context">Context written by someone else</option>
+      </select>
+    </div>
+  </details>
+</div>
+
+<div class="panel">
+  <h3>{{ persona.name }}'s diary</h3>
+  {% if series %}
+  <ul class="plain">
+    {% for s in series %}
+    <li><a href="{% url 'diary_detail' s.slug %}">{{ s.title }}</a>
+      <span class="small"> — {{ s.entries.count }} entries</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="subtitle" style="margin:0;">The diary has not been provisioned yet.</p>
+  {% endif %}
+</div>
+
+{% if generations %}
+<div class="panel">
+  <h3>Recent output</h3>
+  <ul class="plain">
+    {% for g in generations %}
+    <li>
+      <strong>{{ g.title }}</strong>
+      <div class="small">{{ g.get_kind_display }} · {{ g.created_at|date:"Y-m-d" }}
+        {% if g.file_path %} · <code>{{ g.filename }}</code>{% endif %}</div>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<script>
+const personaId = {{ persona.pk }};
+let researchCandidates = [];
+
+function buildCard() {
+  const btn = document.getElementById('build-card');
+  const out = document.getElementById('build-out');
+  out.style.display = 'block';
+  runStream({
+    button: btn,
+    url: `/api/persona/${personaId}/build-card/`,
+    data: {},
+    output: out,
+    phase: document.getElementById('build-phase'),
+    onDone: () => setTimeout(() => location.reload(), 400),
+  });
+}
+document.getElementById('build-card').addEventListener('click', buildCard);
+
+async function importSep() {
+  const slug = document.getElementById('sep-slug').value.trim();
+  if (!slug) return toast('Enter a SEP slug.');
+  try {
+    const r = await postJSON(`/api/persona/${personaId}/import-sep/`, { slug });
+    toast(`Imported: ${r.title} (${r.words} words)`);
+    location.reload();
+  } catch (e) { toast(e.message); }
+}
+
+async function gutenbergSearch() {
+  const query = document.getElementById('pg-query').value.trim();
+  const box = document.getElementById('pg-results');
+  if (!query) return toast('Enter a search.');
+  box.innerHTML = '<span class="spin"></span> Searching…';
+  try {
+    const r = await postJSON('/api/gutenberg/search/', { query });
+    if (!r.books.length) { box.textContent = 'No books found.'; return; }
+    box.innerHTML = r.books.map(b => `
+      <div class="headline-option">
+        <strong>${b.title}</strong>
+        <span class="small"> — ${(b.authors || []).join(', ')} · #${b.gutenberg_id} · ${b.downloads} downloads</span>
+        <button style="float:right;" onclick="importGutenberg(${b.gutenberg_id}, '${escapeJs(b.title)}')">Add</button>
+      </div>`).join('');
+  } catch (e) { box.textContent = e.message; }
+}
+
+async function importGutenberg(id, title) {
+  try {
+    const r = await postJSON(`/api/persona/${personaId}/import-gutenberg/`, { gutenberg_id: id, title });
+    toast(`Imported: ${r.title} (${r.words} words)`);
+    location.reload();
+  } catch (e) { toast(e.message); }
+}
+
+document.getElementById('research-search').addEventListener('click', researchSources);
+document.getElementById('research-import').addEventListener('click', importResearchSources);
+
+async function researchSources() {
+  const button = document.getElementById('research-search');
+  const status = document.getElementById('research-status');
+  const box = document.getElementById('research-results');
+  const query = document.getElementById('research-query').value.trim();
+  if (!query) return toast('Enter a person, title, or material type.');
+  button.disabled = true;
+  status.textContent = 'Searching Gutenberg, the Internet Archive, and Wikisource…';
+  box.innerHTML = '';
+  document.getElementById('research-import').style.display = 'none';
+  try {
+    const result = await postJSON(`/api/persona/${personaId}/research/`, { query });
+    researchCandidates = result.candidates || [];
+    const fresh = researchCandidates.filter(c => !c.already_added).length;
+    status.textContent = `${researchCandidates.length} ranked results · ${fresh} available to import` +
+      (result.errors.length ? ` · Some collections were unavailable: ${result.errors.join(' · ')}` : '');
+    if (!researchCandidates.length) {
+      box.innerHTML = '<p class="subtitle">No results found. Try the surname, a work title, or a material type.</p>';
+      return;
+    }
+    box.innerHTML = researchCandidates.map((c, index) => {
+      const creators = (c.creators || []).join(', ') || 'creator not listed';
+      const length = c.word_count ? ` · about ${Number(c.word_count).toLocaleString()} words` : ' · full text available';
+      const checked = !c.already_added && c.suggested_role === 'primary' ? 'checked' : '';
+      const disabled = c.already_added ? 'disabled' : '';
+      return `<label class="research-result ${c.already_added ? 'already-added' : ''}">
+        <input type="checkbox" value="${index}" ${checked} ${disabled}>
+        <span class="research-result-body">
+          <span class="research-title">${escapeHtml(c.title)}</span>
+          <span class="small">${escapeHtml(c.source)} · ${escapeHtml(creators)}${length}</span>
+          <span><span class="badge ${c.suggested_role === 'primary' ? 'ready' : 'dim'}">${escapeHtml(c.tier)}</span>
+            <span class="small"> ${escapeHtml((c.why || []).join(' · '))}</span></span>
+          ${c.description ? `<span class="small research-description">${escapeHtml(c.description)}</span>` : ''}
+          <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener">Inspect source ↗</a>
+          ${c.already_added ? '<span class="badge dim">Already in corpus</span>' : ''}
+        </span>
+      </label>`;
+    }).join('');
+    document.getElementById('research-import').style.display = fresh ? 'inline-block' : 'none';
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function importResearchSources() {
+  const button = document.getElementById('research-import');
+  const status = document.getElementById('research-status');
+  const selected = Array.from(document.querySelectorAll('#research-results input:checked'))
+    .map(input => researchCandidates[parseInt(input.value, 10)]);
+  if (!selected.length) return toast('Select one or more sources to import.');
+  button.disabled = true;
+  const failures = [];
+  let imported = 0;
+  for (const [index, candidate] of selected.entries()) {
+    status.textContent = `Importing ${index + 1} of ${selected.length}: ${candidate.title}…`;
+    try {
+      let url, data;
+      if (candidate.source_key === 'gutenberg') {
+        url = `/api/persona/${personaId}/import-gutenberg/`;
+        data = { gutenberg_id: candidate.ref, title: candidate.title, source_role: candidate.suggested_role };
+      } else if (candidate.source_key === 'archive') {
+        url = `/api/persona/${personaId}/import-archive/`;
+        data = { archive_id: candidate.ref, source_role: candidate.suggested_role };
+      } else {
+        url = `/api/persona/${personaId}/import-wikisource/`;
+        data = { page_title: candidate.ref, source_role: candidate.suggested_role };
+      }
+      await postJSON(url, data);
+      imported += 1;
+    } catch (error) {
+      failures.push(`${candidate.title}: ${error.message}`);
+    }
+  }
+  if (imported) {
+    toast(`Imported ${imported} full-text source${imported === 1 ? '' : 's'}.`);
+    setTimeout(() => location.reload(), 700);
+  } else {
+    status.textContent = failures.join(' · ');
+    button.disabled = false;
+  }
+}
+
+async function setDocumentRole(documentId, sourceRole) {
+  try {
+    await postJSON(`/api/persona/${personaId}/document-role/`, {
+      document_id: documentId,
+      source_role: sourceRole,
+    });
+    toast('Source role updated. Re-distill to apply it.');
+  } catch (error) { toast(error.message); }
+}
+
+async function pasteText() {
+  const title = document.getElementById('paste-title').value.trim();
+  const text = document.getElementById('paste-text').value.trim();
+  if (!title || !text) return toast('Give the text a title.');
+  try {
+    const source_role = document.getElementById('paste-role').value;
+    const r = await postJSON(`/api/persona/${personaId}/paste/`, { title, text, source_role });
+    toast(`Added: ${r.title}`);
+    location.reload();
+  } catch (e) { toast(e.message); }
+}
+
+async function importUrl() {
+  const url = document.getElementById('url-input').value.trim();
+  if (!url) return toast('Enter a URL.');
+  try {
+    const source_role = document.getElementById('url-role').value;
+    const r = await postJSON(`/api/persona/${personaId}/import-url/`, { url, source_role });
+    toast(`Added: ${r.title}`);
+    location.reload();
+  } catch (e) { toast(e.message); }
+}
+
+async function deleteDoc(pk) {
+  try {
+    await postJSON(`/api/persona/${personaId}/delete-document/`, { pk });
+    location.reload();
+  } catch (e) { toast(e.message); }
+}
+
+function escapeJs(s) { return (s || '').replace(/'/g, "\\'"); }
+</script>
+{% endblock %}

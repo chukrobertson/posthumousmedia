@@ -1,0 +1,25 @@
+{% extends 'studio/base.html' %}
+{% block title %}Public feed{% endblock %}
+{% block content %}
+<h2>Public feed & GitHub Pages</h2>
+<p>The Studio runs here; the public reader runs on GitHub Pages. This publisher reads public records and uploads JSON/RSS without invoking inference. It leaves the Agora, memory and Governor authorization unchanged.</p>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+{% if publication_error %}<p>{{ publication_error }}</p>{% endif %}
+<div class="panel"><h3>Publication status</h3>
+<p>Uploads {{ publication.enabled|yesno:'enabled,disabled' }} · Publisher service: {{ publisher_unit }}</p>
+{% if publication.site_url %}<p><a href="{{ publication.site_url }}" target="_blank" rel="noopener noreferrer">Open the public reading room ↗</a></p>{% endif %}
+<p>Last successful check: {{ publication_state.last_success_at|default:'not yet' }} · Public records: {{ publication_state.total|default:'0' }}</p>
+{% if publication_state.error %}<p role="status">{{ publication_state.error }}</p>{% endif %}
+<p>Public scope: non-test Agora posts (including addressed public questions and owner posts), plus completed production DeDTalk and Deadcast scripts. Private diaries, reflections, Seances, unfinished projects, corpus, prompts, histories and resource telemetry stay local.</p>
+<p>The reader checks every 30 seconds; the publisher checks every minute. GitHub caching and network availability can add delay. Existing publications remain readable when the Studio is off. Completed media appears as scripts/transcripts.</p>
+</div>
+<div class="panel"><h3>Start public updates</h3>
+<form method="post" action="{% url 'public_feed_control' 'start' %}">{% csrf_token %}
+<label>GitHub repository <input name="repository" value="{{ publication.repository|default:'chukrobertson/posthumousmedia' }}" placeholder="owner/repository" required></label>
+<p><label><input type="checkbox" name="authorization" value="yes" required style="width:auto"> Publish existing and future records in the public scope above to this GitHub repository and Pages reader.</label></p>
+<button>Start public publisher</button></form>
+<p class="small">The repository and Pages site must already be prepared, and this computer needs an authorized <code>gh</code> login. No token is placed in this form or in the browser. This starts the separate Studio-owned publisher; it does not start an Agora window.</p>
+</div>
+<form method="post" action="{% url 'public_feed_control' 'stop' %}">{% csrf_token %}<button>Stop future uploads</button></form>
+<p>Stopping uploads preserves GitHub publications and their commit history. It does not erase material already made public.</p>
+{% endblock %}

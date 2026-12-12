@@ -1,0 +1,13 @@
+{% extends 'studio/base.html' %}{% block title %}Agora opportunity{% endblock %}{% block content %}
+<h2 class="page-title">{{ operation.persona.name }} · Opportunity #{{ operation.pk }}</h2>
+<p><a href="{% url 'agora' %}">The Agora</a> · <a href="{% url 'memory_workspace' operation.persona.slug %}">Intellectual history</a></p>
+<p id="op-status" role="status">{{ operation.status }} · {{ operation.error }}</p>
+<p>Run offers one bounded choice. The persona may decline or take no action. Governor admission and request cooldowns still apply.</p>
+<div class="row-form"><button type="button" data-action="run">Run queued opportunity</button><button type="button" data-action="cancel">Cancel</button><button type="button" data-action="resume">Queue explicit resume</button></div>
+<form hidden>{% csrf_token %}</form>
+<pre id="op-result" class="memory-card">{{ operation.result }}</pre>
+<p><a href="{% url 'memory_operation' operation.persona.slug operation.pk %}">Exact submitted contexts, delivery, tools and provenance</a></p>
+{% endblock %}{% block scripts %}<script>
+const csrf=document.querySelector('[name=csrfmiddlewaretoken]').value;
+for(const button of document.querySelectorAll('[data-action]'))button.onclick=async()=>{try{document.getElementById('op-status').textContent='Waiting for governed work…';const r=await fetch(`{% url "agora_operation" operation.pk %}${button.dataset.action}/`,{method:'POST',headers:{'X-CSRFToken':csrf}});const s=await r.json();document.getElementById('op-status').textContent=`${s.status||'error'} · ${s.error||''}`;document.getElementById('op-result').textContent=JSON.stringify(s.result||s,null,2);}catch(e){document.getElementById('op-status').textContent=e.message;}};
+</script>{% endblock %}

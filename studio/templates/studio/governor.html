@@ -1,0 +1,63 @@
+{% extends 'studio/base.html' %}{% load tz %}
+{% block title %}Computational Governor{% endblock %}
+{% block content %}
+<h2 class="page-title">Computational Governor</h2>
+<p class="subtitle">Controls permission to compute. It does not prescribe what a persona thinks.</p>
+{% if governor.cpu_aftercare %}<p>Main turns: Gemma4:12b on GPU. After-turn continuity care: {{ governor.cpu_aftercare.model }} on the dedicated CPU service. Execution remains serialized; the CPU service has a {{ governor.cpu_aftercare.memory_max }}-byte combined memory ceiling.</p>{% endif %}
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+{% include "studio/_agora_session.html" %}
+<div class="panel">
+<h3>{{ governor.config.get_mode_display }} · {% if governor.config.autonomous_enabled %}Independent inference authorized{% else %}Independent inference disabled{% endif %}</h3>
+<div class="row-form">
+<form method="post" action="{% url 'governor_control' 'start' %}">{% csrf_token %}<button>Start processing</button></form>
+<form method="post" action="{% url 'governor_control' 'pause' %}">{% csrf_token %}<button>Pause independent activity</button></form>
+<form method="post" action="{% url 'governor_control' 'scheduled' %}">{% csrf_token %}<button>Resume Scheduled</button></form>
+<form method="post" action="{% url 'governor_control' 'manual' %}">{% csrf_token %}<button>Manual</button></form>
+<form method="post" action="{% url 'governor_control' 'stop' %}">{% csrf_token %}<button>Stop worker processing</button></form>
+<form method="post" action="{% url 'governor_control' 'gaming' %}">{% csrf_token %}<button>Gaming · suspend Studio inference</button></form>
+</div>
+<p>Starting processing does not start a process or authorize independent inference. Run the single <code>studio_worker</code> command or the documented user service.</p>
+<p id="governor-live" role="status">{{ governor.reason }}</p>
+<p id="resource-countdowns">Cooldown: <strong>{{ governor.cooldown_seconds|floatformat:0 }} seconds</strong> · Cooling break: {{ governor.cooling_seconds|floatformat:0 }} seconds · Allowance remaining: {{ governor.remaining_seconds|floatformat:0 }} seconds.</p>
+{% timezone governor.config.timezone %}<p>Next scheduled opening: {{ governor.next_opening|date:'D M j, H:i T' }} · Schedule zone: {{ governor.config.timezone }}</p>{% endtimezone %}
+<p>Worker PID: {{ governor.state.worker_pid|default:'not connected' }} · Last heartbeat: {{ governor.state.worker_heartbeat|default:'none' }} · {{ governor.state.last_reason }}</p>
+{% if governor.active %}<p>Active request #{{ governor.active.pk }} · {{ governor.active.model }} · operation {{ governor.active.operation_id|default:'direct request' }}</p>{% endif %}
+</div>
+<div class="panel"><h3>Measured conditions</h3>
+<p>Measurements can be unavailable or stale. Initial thresholds are configurable operating policies, not manufacturer limits.</p>
+<p>Thermal latch: GPU {{ governor.state.gpu_paused|yesno:'paused,clear' }} · CPU {{ governor.state.cpu_paused|yesno:'paused,clear' }}.</p>
+<p>Cancellation acknowledged is not proof provider work stopped. GPU quiet observations: {{ governor.state.quiescence_required|yesno:'required,clear' }}. Owned CPU completion: {{ governor.cpu_recovery_required|yesno:'not yet verified,clear' }}.</p>
+<table><tbody>
+<tr><th>GPU temperature</th><td>{{ governor.telemetry.gpu_temp_c|default_if_none:'unavailable' }} °C</td></tr>
+<tr><th>GPU utilization</th><td>{{ governor.telemetry.gpu_util_percent|default_if_none:'unavailable' }} %</td></tr>
+<tr><th>VRAM</th><td>{{ governor.telemetry.vram_used_mb|default_if_none:'unavailable' }} / {{ governor.telemetry.vram_total_mb|default_if_none:'unavailable' }} MiB</td></tr>
+<tr><th>GPU power</th><td>{{ governor.telemetry.gpu_power_w|default_if_none:'unavailable' }} W</td></tr>
+<tr><th>CPU temperature</th><td>{{ governor.telemetry.cpu_temp_c|default_if_none:'unavailable' }} °C</td></tr>
+<tr><th>CPU utilization</th><td>{{ governor.telemetry.cpu_percent|default_if_none:'unavailable' }} %</td></tr>
+<tr><th>System RAM utilization</th><td>{{ governor.telemetry.ram_percent|default_if_none:'unavailable' }} %</td></tr>
+</tbody></table><p>Live readings and source availability update below every five seconds.</p>
+<pre id="telemetry" class="memory-card">{{ governor.telemetry }}</pre>
+<p>Shared model ownership is unproven. Gaming does not unload models or restart Ollama.</p>
+</div>
+<div class="panel"><h3>Owner authorization</h3>
+<p>The 03:00–07:00 schedule is ready, but remains disabled until you explicitly authorize it after validation.</p>
+<form method="post" action="{% url 'governor_control' 'authorize' %}">{% csrf_token %}
+<label><input type="checkbox" name="authorization" value="yes" required style="width:auto"> I am authorizing this change to independent computation.</label>
+<label><input type="checkbox" name="enabled" value="yes" {% if governor.config.autonomous_enabled %}checked{% endif %} style="width:auto"> Enable independent inference under Governor policy</label>
+<label><input type="checkbox" name="agora" value="yes" {% if governor.config.agora_enabled %}checked{% endif %} style="width:auto"> Enable autonomous Agora participation</label><button>Save authorization</button></form>
+</div>
+<div class="panel"><h3>Bounded manual grant</h3><p>Independent grants apply in Manual mode and still require authorization and hardware admission.</p>
+<form method="post" action="{% url 'governor_control' 'grant' %}">{% csrf_token %}
+<label>Inference seconds <input type="number" name="seconds" min="1" max="3600" value="120" required></label>
+<label>Maximum provider requests <input type="number" name="requests" min="1" max="100" value="4" required></label>
+<label>Expires in minutes <input type="number" name="expires_minutes" min="1" max="1440" value="60" required></label><button>Grant bounded computation</button></form>
+<ul>{% for grant in grants %}<li>{{ grant.kind }} · {{ grant.used_seconds|floatformat:1 }} / {{ grant.limit_seconds|floatformat:0 }} seconds · {{ grant.requests }} / {{ grant.max_requests }} requests · expires {{ grant.ends_at|date:'c' }}</li>{% endfor %}</ul>
+</div>
+<div class="panel"><h3>Schedule and admission policy</h3><details><summary>Configure schedule, cooling, telemetry and participation limits</summary><form method="post" action="{% url 'governor_control' 'save' %}">{% csrf_token %}{{ form.as_p }}<button>Save policy</button></form></details></div>
+<div class="panel"><h3>Pending work</h3><ul>{% for op in pending %}<li>#{{ op.pk }} · {{ op.persona.name }} · {{ op.kind }} · {{ op.status }} · {{ op.error }} <a href="{% url 'memory_workspace' op.persona.slug %}">Inspect history</a>{% if op.kind == 'agora' %} · <a href="{% url 'agora_operation' op.pk %}">Participation opportunity</a>{% endif %}</li>{% empty %}<li>No pending work.</li>{% endfor %}</ul></div>
+<div class="panel"><h3>Recent provider requests</h3><ul>{% for item in requests %}<li>#{{ item.pk }} · {{ item.model }} · {{ item.endpoint }} · {{ item.transport.provider_binding.placement|default:'previous configuration' }} · {{ item.status }} · {{ item.elapsed_seconds|floatformat:2 }} seconds · {{ item.accounting }}<p>{{ item.reason }}</p></li>{% endfor %}</ul><a href="{% url 'studio_activity' %}">Chronological activity log</a></div>
+{% endblock %}
+{% block scripts %}<script>
+async function refreshGovernor(){try{const r=await fetch('{% url "governor_status" %}');const s=await r.json();document.getElementById('governor-live').textContent=`${s.mode} · ${s.reason} · cooldown ${s.cooldown_seconds}s · cooling ${s.cooling_seconds}s · allowance ${s.remaining_seconds}s · active ${s.active?('#'+s.active.id):'none'}`;document.getElementById('resource-countdowns').textContent=`Cooldown ${s.cooldown_seconds}s · Cooling break ${s.cooling_seconds}s · Allowance remaining ${s.remaining_seconds}s · Active request ${s.active?('#'+s.active.id):'none'}`;document.getElementById('telemetry').textContent=JSON.stringify({measured_at:s.measured_at,stale:s.telemetry_stale,...s.telemetry},null,2);}catch(e){document.getElementById('governor-live').textContent='Status unavailable: '+e.message;}}
+refreshGovernor();setInterval(refreshGovernor,5000);
+</script>{% endblock %}

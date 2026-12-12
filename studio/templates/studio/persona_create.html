@@ -1,0 +1,45 @@
+{% extends 'studio/base.html' %}
+{% block title %}Invite a Persona{% endblock %}
+{% block content %}
+<h2 class="page-title">Invite a Persona</h2>
+<p class="subtitle">A name is enough. We create their diary and memory automatically, then help you find and review their own words.</p>
+
+{% if error %}<div class="error-box">{{ error }}</div>{% endif %}
+
+<form method="post" class="panel">
+  {% csrf_token %}
+  <div class="field">
+    <label>Name *</label>
+    <input name="name" required placeholder="Ada Lovelace">
+  </div>
+  <details style="margin: 14px 0 18px;">
+    <summary>Optional details and a first work</summary>
+    <p class="small">Skip this unless you already have the information handy.</p>
+    <div class="field">
+      <label>Epithet</label>
+      <input name="epithet" placeholder="Enchantress of Numbers">
+    </div>
+    <div class="field">
+      <label>Era</label>
+      <input name="era" placeholder="1815–1852">
+    </div>
+    <div class="field">
+      <label>Short introduction</label>
+      <textarea name="blurb" rows="2"></textarea>
+    </div>
+    <div class="field">
+      <label>Stanford Encyclopedia entry names</label>
+      <input name="sep_slugs" placeholder="ada-lovelace, babbage">
+    </div>
+    <div class="field">
+      <label>Title of a work you already have</label>
+      <input name="paste_title" placeholder="Selected Letters">
+    </div>
+    <div class="field">
+      <textarea name="paste_text" rows="6" placeholder="Paste their own words here to seed the corpus…"></textarea>
+    </div>
+  </details>
+  <p class="small">On the next page, the Voice Source Finder ranks diaries, letters, interviews, speeches, notebooks, and authored works. Nothing is imported without your approval.</p>
+  <button class="primary" type="submit">† Create Persona</button>
+</form>
+{% endblock %}

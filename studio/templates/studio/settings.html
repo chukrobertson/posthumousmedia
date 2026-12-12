@@ -1,0 +1,61 @@
+{% extends 'studio/base.html' %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h2 class="page-title">Settings</h2>
+<p class="subtitle">Model selection and the newsroom feed list.</p>
+
+<div class="panel">
+  <h3>Ollama model</h3>
+  {% if not ollama_up %}
+  <div class="error-box">Ollama is unreachable. Start it to see your installed models.</div>
+  {% endif %}
+  <form method="post" action="{% url 'settings_save' %}">
+    {% csrf_token %}
+    <div class="field" style="max-width:420px;">
+      <label>Generation model</label>
+      <select name="model">
+        <option value="{{ model }}" selected>{{ model }} (current)</option>
+        {% for m in models %}
+          {% if m != model %}<option value="{{ m }}">{{ m }}</option>{% endif %}
+        {% endfor %}
+      </select>
+      <span class="small">Default if unset: {{ default_model }}</span>
+    </div>
+    <button class="primary" type="submit">Save model</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h3>News feeds</h3>
+  <ul class="plain">
+    {% for feed in feeds %}
+    <li>
+      <div class="doc-row">
+        <div>
+          <strong>{{ feed.title }}</strong>
+          <div class="small">{{ feed.url }}</div>
+        </div>
+        <div class="row-form">
+          <form method="post" action="{% url 'feed_toggle' feed.pk %}">{% csrf_token %}
+            <button type="submit">{{ feed.active|yesno:"Pause,Resume" }}</button>
+          </form>
+          <form method="post" action="{% url 'feed_delete' feed.pk %}">{% csrf_token %}
+            <button class="danger" type="submit">✕</button>
+          </form>
+        </div>
+      </div>
+    </li>
+    {% empty %}
+    <p class="subtitle">No feeds configured.</p>
+    {% endfor %}
+  </ul>
+  <form method="post" action="{% url 'settings_save' %}">
+    {% csrf_token %}
+    <div class="row-form" style="margin-top:12px;">
+      <div class="field"><input name="feed_title" placeholder="Feed name (e.g. BBC World)"></div>
+      <div class="field"><input name="feed_url" placeholder="https://feeds.bbci.co.uk/news/world/rss.xml"></div>
+      <button type="submit">Add Feed</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

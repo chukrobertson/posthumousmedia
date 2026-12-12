@@ -1,0 +1,111 @@
+{% extends 'studio/base.html' %}
+{% block title %}{{ conversation.display_title }}{% endblock %}
+{% block content %}
+<h2 class="page-title">{{ conversation.display_title }}</h2>
+<p class="subtitle">
+  In conversation with
+  {% for p in participants %}<a href="{% url 'persona_detail' p.slug %}">{{ p.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+</p>
+
+<div id="chat-log" class="chat-log">
+  {% for m in messages %}
+  <div class="msg {{ m.role }}">
+    {% if m.persona %}<div class="speaker-name">{{ m.persona.name }}</div>{% endif %}
+    <div class="bubble">{{ m.content }}</div>
+    {% if m.role == 'persona' and m.memory_used %}
+    <details class="mem-toggle">
+      <summary>what {{ m.persona.name|default:"this voice" }} drew on</summary>
+      <div class="memory-card">{{ m.memory_used }}</div>
+    </details>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="chat-compose">
+  <textarea id="chat-input" rows="2" placeholder="Speak to the circle…"></textarea>
+  <button id="chat-send" class="primary">Send</button>
+</div>
+<label class="research-toggle chat-research-toggle">
+  <input id="seance-research-web" type="checkbox" checked>
+  Let the circle consult the living web
+</label>
+<div id="chat-phase" class="phase-line"></div>
+
+<script>
+const conversationId = {{ conversation.pk }};
+const log = document.getElementById('chat-log');
+const input = document.getElementById('chat-input');
+const sendBtn = document.getElementById('chat-send');
+
+function scrollDown() { log.scrollTop = log.scrollHeight; }
+
+function addBubble(role, content, speakerName = '') {
+  const wrap = document.createElement('div');
+  wrap.className = `msg ${role}`;
+  if (speakerName) {
+    const label = document.createElement('div');
+    label.className = 'speaker-name';
+    label.textContent = speakerName;
+    wrap.appendChild(label);
+  }
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = miniMarkdown(content);
+  wrap.appendChild(bubble);
+  log.appendChild(wrap);
+  return { wrap, bubble };
+}
+
+function send() {
+  const text = input.value.trim();
+  if (!text) return;
+  const mine = addBubble('user', text);
+  input.value = '';
+  let spirit = null;
+  scrollDown();
+  sendBtn.disabled = true;
+  streamSSE(`/api/conversation/${conversationId}/send/`, {
+    message: text,
+    research_web: document.getElementById('seance-research-web').checked,
+  }, {
+    speaker: (payload) => {
+      const person = JSON.parse(payload);
+      spirit = addBubble('persona', '', person.name);
+      spirit.bubble._raw = '';
+      spirit.bubble.style.minHeight = '1.5em';
+      scrollDown();
+    },
+    delta: (chunk) => {
+      if (!spirit) return;
+      spirit.bubble._raw += chunk;
+      spirit.bubble.innerHTML = miniMarkdown(spirit.bubble._raw);
+      scrollDown();
+    },
+    phase: (t) => { document.getElementById('chat-phase').textContent = t; },
+    error: (message) => {
+      document.getElementById('chat-phase').textContent = '';
+      sendBtn.disabled = false;
+      if (spirit) spirit.bubble.innerHTML = `<em>the connection faltered: ${escapeHtml(message)}</em>`;
+      toast(message);
+    },
+    done: (payload) => {
+      document.getElementById('chat-phase').textContent = '';
+      sendBtn.disabled = false;
+      input.focus();
+      scrollDown();
+    },
+  }).catch((err) => {
+    document.getElementById('chat-phase').textContent = '';
+    sendBtn.disabled = false;
+    toast(err.message);
+  });
+}
+
+sendBtn.addEventListener('click', send);
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+scrollDown();
+</script>
+{% endblock %}

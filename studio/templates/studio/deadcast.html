@@ -1,0 +1,180 @@
+{% extends 'studio/base.html' %}
+{% block title %}The Deadcast{% endblock %}
+{% block content %}
+<h2 class="page-title">The Deadcast</h2>
+<p><a href="{% url 'studio_desk' %}">Voluntary Deadcast projects and invitations</a></p>
+<p class="subtitle">A podcast where continuing voices pursue one living question without losing the thread.</p>
+
+<div class="panel">
+  <h3>1 · Host</h3>
+  <div class="row-form">
+    <div class="field">
+      <label for="deadcast-host">Choose the host</label>
+      <select id="deadcast-host">
+        {% for p in personas %}
+        <option value="{{ p.pk }}" data-name="{{ p.name }}" {% if p.pk == default_host_id %}selected{% endif %}>{{ p.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button id="ask-host" class="secondary" type="button">Ask the Host for a Topic</button>
+  </div>
+  <div id="host-topic-status" class="phase-line"></div>
+</div>
+
+<div class="panel">
+  <h3>2 · Episode question</h3>
+  <div class="field">
+    <label for="deadcast-topic">Write your own, use a headline, or let the host choose</label>
+    <input id="deadcast-topic" placeholder="What does artificial intelligence do to human memory?">
+  </div>
+</div>
+
+<div class="panel">
+  <h3>3 · Optional headline</h3>
+  <p class="small">Offer a current story as episode context. The episode question remains the anchor.</p>
+  <div class="row-form">
+    <button id="refresh-news" class="primary" type="button">Refresh Headlines</button>
+    <span id="news-status" class="phase-line"></span>
+  </div>
+  <div id="headlines" style="margin-top:12px;">
+    <p class="subtitle">No headlines loaded yet.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <h3>4 · Guests and airtime</h3>
+  <p>A Deadcast has 2–6 participants including the host. Choose one to five guests.</p>
+  <div class="checklist" id="guest-list">
+    {% for p in personas %}
+    <label><input type="checkbox" value="{{ p.pk }}" data-name="{{ p.name }}"> {{ p.name }}</label>
+    {% endfor %}
+  </div>
+  <div class="row-form" style="margin-top:14px;">
+    <div class="field">
+      <label for="guest-token-budget">Guest airtime budget</label>
+      <select id="guest-token-budget">
+        <option value="3000">Short · about 3,000 tokens</option>
+        <option value="6000" selected>Standard · about 6,000 tokens</option>
+        <option value="9000">Long · about 9,000 tokens</option>
+        <option value="12000">Feature · about 12,000 tokens</option>
+        <option value="18000">Epic · about 18,000 tokens</option>
+      </select>
+    </div>
+    <p class="small airtime-note">Every selected guest gets a first appearance. After that, concise guests may return sooner; a long contribution uses more of that persona’s airtime.</p>
+  </div>
+  <label class="research-toggle">
+    <input id="deadcast-research-web" type="checkbox" checked>
+    Let the host and guests research the living web
+  </label>
+</div>
+
+<div class="row-form">
+  <button id="run-deadcast" class="primary">Record The Deadcast</button>
+</div>
+<div id="deadcast-phase" class="phase-line"></div>
+<div id="deadcast-out" class="output" style="display:none;"></div>
+
+<script>
+let headlines = [];
+
+function selectedHost() {
+  const select = document.getElementById('deadcast-host');
+  return { id: parseInt(select.value, 10), name: select.options[select.selectedIndex]?.dataset.name || 'Host' };
+}
+
+function syncHostAndGuests() {
+  const host = selectedHost();
+  document.querySelectorAll('#guest-list input').forEach(input => {
+    const isHost = parseInt(input.value, 10) === host.id;
+    if (isHost) input.checked = false;
+    input.disabled = isHost;
+    input.closest('label').classList.toggle('muted', isHost);
+  });
+  document.getElementById('ask-host').textContent = `Ask ${host.name} for a Topic`;
+}
+
+document.getElementById('deadcast-host').addEventListener('change', syncHostAndGuests);
+syncHostAndGuests();
+
+document.getElementById('ask-host').addEventListener('click', async () => {
+  const button = document.getElementById('ask-host');
+  const status = document.getElementById('host-topic-status');
+  const host = selectedHost();
+  button.disabled = true;
+  status.textContent = `${host.name} is choosing what matters today…`;
+  try {
+    const result = await postJSON('/api/deadcast/topic/', {
+      host_id: host.id,
+      headlines: headlines.slice(0, 8).map(item => item.title),
+    });
+    document.getElementById('deadcast-topic').value = result.topic;
+    status.textContent = `${result.host} chose the episode question.`;
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('refresh-news').addEventListener('click', async () => {
+  const button = document.getElementById('refresh-news');
+  const status = document.getElementById('news-status');
+  button.disabled = true;
+  status.textContent = 'Checking the living world…';
+  try {
+    const result = await postJSON('/api/news/refresh/', {});
+    headlines = result.headlines;
+    const box = document.getElementById('headlines');
+    if (!headlines.length) {
+      box.innerHTML = '<p class="subtitle">Nothing came back from the feeds.</p>';
+      return;
+    }
+    box.innerHTML = `
+      <label class="headline-option">
+        <input type="radio" name="headline" value="" checked>
+        <strong>No headline — use the episode question alone</strong>
+      </label>` + headlines.map((headline, index) => `
+      <label class="headline-option">
+        <input type="radio" name="headline" value="${index}">
+        <strong>${escapeHtml(headline.title)}</strong>
+        <span class="small"> — ${escapeHtml(headline.feed)}${headline.summary ? ' · ' + escapeHtml(headline.summary.slice(0, 160)) : ''}</span>
+      </label>`).join('');
+    status.textContent = result.errors?.length ? result.errors.join(' · ') : `${headlines.length} headlines ready.`;
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('run-deadcast').addEventListener('click', () => {
+  const checked = document.querySelectorAll('#guest-list input:checked');
+  if (!checked.length) return toast('Select at least one guest.');
+  if (checked.length > 5) return toast('Choose at most five guests: six participants including the host.');
+  const topic = document.getElementById('deadcast-topic').value.trim();
+  const picked = document.querySelector('input[name="headline"]:checked');
+  const headline = picked && picked.value !== '' ? headlines[parseInt(picked.value, 10)] : null;
+  if (!topic && !headline) return toast('Enter a question, ask the host, or pick a headline.');
+  const host = selectedHost();
+  const output = document.getElementById('deadcast-out');
+  output.style.display = 'block';
+  runStream({
+    button: document.getElementById('run-deadcast'),
+    url: '/api/deadcast/run/',
+    data: {
+      topic,
+      headline: headline ? [headline.title, headline.summary, headline.link ? `Source: ${headline.link}` : ''].filter(Boolean).join('\n') : '',
+      persona_ids: Array.from(checked).map(input => parseInt(input.value, 10)),
+      host_id: host.id,
+      guest_token_budget: parseInt(document.getElementById('guest-token-budget').value, 10),
+      research_web: document.getElementById('deadcast-research-web').checked,
+    },
+    output,
+    phase: document.getElementById('deadcast-phase'),
+    onDone: payload => toast(`Saved · ${payload.contributions} contributions · ${payload.guest_tokens} guest tokens`),
+  });
+});
+</script>
+{% endblock %}

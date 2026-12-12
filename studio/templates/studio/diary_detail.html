@@ -1,0 +1,129 @@
+{% extends 'studio/base.html' %}
+{% block title %}{{ series.title }}{% endblock %}
+{% block content %}
+<h2 class="page-title">{{ series.title }}</h2>
+<p class="subtitle">A living series by <a href="{% url 'persona_detail' series.persona.slug %}">{{ series.persona.name }}</a> · {{ entries|length }} entries</p>
+
+<div class="panel">
+  <h3>Premise &amp; style guide</h3>
+  <div class="memory-card">{{ series.premise|default:"(none)" }}</div>
+</div>
+
+<div class="panel">
+  <h3>{{ series.persona.name }}'s evolving state — continuity card
+    {% if card %}<span class="badge dim">v{{ card.version }}</span>{% endif %}</h3>
+  {% if card %}
+    <div class="memory-card">{{ card.summary }}</div>
+    {% if cards|length > 1 %}
+    <details class="rollback">
+      <summary>Earlier states</summary>
+      {% for c in cards %}
+        {% if not forloop.first %}
+        <details><summary>v{{ c.version }} — {{ c.updated_at|date:"Y-m-d H:i" }}</summary>
+          <div class="memory-card" style="margin-top:8px;">{{ c.summary }}</div>
+        </details>
+        {% endif %}
+      {% endfor %}
+    </details>
+    {% endif %}
+  {% else %}
+    <p class="subtitle" style="margin:0;">No continuity yet — the first entry will awaken it.</p>
+  {% endif %}
+</div>
+
+<div class="row-form" style="margin-bottom:22px;">
+  <a class="btn primary" href="{% url 'seance_with_persona' series.persona.slug %}">† Speak with {{ series.persona.name }}</a>
+</div>
+
+<div class="panel">
+  <h3>Next entry — the proposal desk</h3>
+  <div class="row-form">
+    <button id="refresh-news">Refresh Headlines</button>
+    <button id="ask" class="primary">Ask {{ series.persona.name }} what they want to write next</button>
+  </div>
+  <div id="proposal" style="margin-top:14px;"></div>
+</div>
+
+<div id="write-phase" class="phase-line"></div>
+<div id="write-out" class="output" style="display:none;"></div>
+
+<h3 class="section-title">The archive</h3>
+{% if entries %}
+<ul class="plain">
+  {% for e in entries %}
+  <li>
+    <strong>#{{ e.entry_number }} — {{ e.title }}</strong>
+    {% if e.status != 'complete' %}<span class="badge dim">{{ e.get_status_display }} · not recalled as memory</span>{% endif %}
+    <div class="small">{{ e.created_at|date:"Y-m-d" }} · <code>{{ e.filename }}</code></div>
+    <details><summary>Read</summary>
+      <div class="memory-card" style="margin-top:8px;">{{ e.markdown }}</div>
+    </details>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="subtitle">Nothing written yet.</p>
+{% endif %}
+
+<script>
+const seriesId = {{ series.pk }};
+let headlines = [];
+
+document.getElementById('refresh-news').addEventListener('click', async () => {
+  const btn = document.getElementById('refresh-news');
+  btn.disabled = true;
+  try {
+    const r = await postJSON('/api/news/refresh/', {});
+    headlines = r.headlines.slice(0, 8).map(h => ({ title: h.title, feed: h.feed }));
+    toast(`Loaded ${headlines.length} headlines for inspiration.`);
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; }
+});
+
+document.getElementById('ask').addEventListener('click', async () => {
+  const btn = document.getElementById('ask');
+  const box = document.getElementById('proposal');
+  btn.disabled = true;
+  box.innerHTML = '<span class="spin"></span> ' + '{{ series.persona.name }} is thinking…';
+  try {
+    const r = await postJSON(`/api/series/${seriesId}/propose/`, { headlines });
+    const p = r.proposal;
+    box.innerHTML = `
+      <div class="memory-card" style="margin-bottom:12px;">
+        <strong>Proposed title:</strong> ${escapeHtml(p.title)}<br><br>
+        <strong>Pitch:</strong> ${escapeHtml(p.pitch)}<br><br>
+        <strong>Inspiration:</strong> ${escapeHtml(p.inspiration)}<br>
+        <strong>Angle:</strong> ${escapeHtml(p.angle)}
+      </div>
+      <div class="field"><label>Title (edit if you wish)</label>
+        <input id="prop-title" value="${escapeHtml(p.title)}"></div>
+      <div class="field"><label>Pitch / direction</label>
+        <textarea id="prop-pitch" rows="3">${escapeHtml(p.pitch)}</textarea></div>
+      <div class="field"><label>Topic seed</label>
+        <input id="prop-topic" value="${escapeHtml(p.inspiration)}"></div>
+      <button id="write-btn" class="primary">Approve — write this entry</button>`;
+    document.getElementById('write-btn').addEventListener('click', writeEntry);
+  } catch (e) { box.textContent = e.message; toast(e.message); }
+  finally { btn.disabled = false; }
+});
+
+function writeEntry() {
+  const title = document.getElementById('prop-title').value.trim();
+  const pitch = document.getElementById('prop-pitch').value.trim();
+  const topic = document.getElementById('prop-topic').value.trim();
+  const output = document.getElementById('write-out');
+  output.style.display = 'block';
+  runStream({
+    button: document.getElementById('write-btn'),
+    url: `/api/series/${seriesId}/write/`,
+    data: { title, pitch, topic },
+    output,
+    phase: document.getElementById('write-phase'),
+    onDone: (p) => {
+      toast(`Entry #${p.entry_number} saved → ${p.file_path}`);
+      setTimeout(() => location.reload(), 900);
+    },
+  });
+}
+</script>
+{% endblock %}

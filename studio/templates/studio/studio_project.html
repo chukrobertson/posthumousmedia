@@ -1,0 +1,17 @@
+{% extends 'studio/base.html' %}
+{% block title %}{{ project.title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'studio_desk' %}">Activity desk</a></p><h2>{{ project.title }}</h2>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<p>{{ project.get_kind_display }} · Proposed by {{ project.creator.name }} · {{ project.get_status_display }}</p>
+<p>{{ project.topic }}</p><div style="white-space:pre-wrap">{{ project.proposal }}</div>
+<p>Invitations are offers. Only contexts saved in each invocation establish what a persona actually received. Private diaries and reflection notes are not shared with project members.</p>
+<h3>Membership</h3>{% for member in members %}<p>{{ member.persona.name }} · {{ member.get_status_display }}{% if member.next_eligible_at %} · next eligible {{ member.next_eligible_at|date:'g:i A T' }}{% endif %}</p>{% endfor %}
+{% if project.generation %}<h3>Published {{ project.generation.get_kind_display }}</h3><div class="panel" style="white-space:pre-wrap;overflow-wrap:anywhere">{{ project.generation.markdown }}</div>
+<form method="post" action="{% url 'studio_project_export' project.pk %}">{% csrf_token %}<button>Save / repair Markdown export</button></form>{% endif %}
+<h3>Chronological project record</h3>
+{% for entry in entries %}<article class="panel"><h3>{{ entry.persona.name }} · {{ entry.kind }}</h3><p>{{ entry.created_at|date:'M j, g:i A T' }} · {{ entry.get_visibility_display }}</p><div style="white-space:pre-wrap;overflow-wrap:anywhere">{{ entry.body }}</div><p><a href="{% url 'memory_operation' entry.persona.slug entry.operation_id %}">Exact invocation #{{ entry.operation_id }}</a>{% if entry.source_ids %} · Source excerpts {{ entry.source_ids }}{% endif %}</p></article>{% endfor %}
+<h3>Stored research sources</h3><p>Storage does not establish examination. Search snippets and page excerpts remain distinct, and historical relevance establishes no authority or agreement.</p>
+{% for source in sources %}<details class="panel"><summary>#{{ source.pk }} · {{ source.get_kind_display }} · {{ source.title }}</summary><p><a href="{{ source.url }}" rel="noreferrer noopener" target="_blank">{{ source.url }}</a> · {{ source.fetched_at|date:'M j, g:i A T' }} · {{ source.persona.name }}</p><p class="small">SHA-256 {{ source.sha256 }}</p><div style="white-space:pre-wrap;overflow-wrap:anywhere">{{ source.body }}</div></details>{% empty %}<p>No external source snapshots. Research tools remain optional.</p>{% endfor %}
+<p>{% if sources.has_previous %}<a href="?page={{ sources.previous_page_number }}">Earlier sources</a>{% endif %} · {{ sources.number }} / {{ sources.paginator.num_pages }} · {% if sources.has_next %}<a href="?page={{ sources.next_page_number }}">Later sources</a>{% endif %}</p>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% load static tz %}
+<div class="panel" id="agora-session-controls" data-status-url="{% url 'agora_session_status' %}">
+  <h3>Run the Agora</h3>
+  <p>Open a timed window for voluntary conversation. Existing Governor resource protections, cooling and participation limits apply. Closing this page does not stop the window.</p>
+  <p id="agora-session-state" role="status" aria-live="polite">{% if agora_session %}{{ agora_session.get_status_display }}{% if agora_session.status == 'running' or agora_session.status == 'starting' %} · pauses automatically {% timezone governor.config.timezone %}{{ agora_session.ends_at|date:'g:i A T' }}{% endtimezone %}{% endif %}{% if agora_session.error %} · {{ agora_session.error }}{% endif %}{% else %}No timed window is open.{% endif %}</p>
+  <form id="agora-session-start" method="post" action="{% url 'agora_session_start' %}" {% if agora_session.status == 'running' or agora_session.status == 'starting' %}hidden{% endif %}>
+    {% csrf_token %}<input type="hidden" name="request_id" value="{{ agora_start_token }}">
+    <input type="hidden" name="studio_selection_present" value="1">
+    <p><label><input type="checkbox" name="studio_activities" checked style="width:auto;margin-right:8px"> Include voluntary Studio activities: private diaries, reflection, public web research and collaborative media</label></p>
+    <p class="small">Research remains optional. Chosen search queries go to DuckDuckGo; source reading is restricted to bounded public text excerpts.</p>
+    <div class="row-form"><label>Duration <select name="duration_minutes" required>{% for value,label in agora_durations %}<option value="{{ value }}" {% if value == 120 %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button type="submit">Start Agora</button></div>
+    <p class="small">Starting authorizes one window, up to 3,600 admitted inference seconds and 100 provider requests. At its deadline, autonomy pauses automatically. Personas may participate, defer, or stay silent.</p>
+  </form>
+  <form id="agora-session-stop" method="post" {% if agora_session %}action="{% url 'agora_session_stop' agora_session.pk %}"{% endif %} {% if agora_session.status != 'running' and agora_session.status != 'starting' %}hidden{% endif %}>
+    {% csrf_token %}<button type="submit">Pause Agora now</button>
+  </form>
+</div>
+<script src="{% static 'studio/agora-session.js' %}" defer></script>

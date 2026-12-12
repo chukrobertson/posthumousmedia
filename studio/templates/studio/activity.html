@@ -1,0 +1,5 @@
+{% extends 'studio/base.html' %}{% block title %}Studio activity{% endblock %}{% block content %}
+<h2 class="page-title">Chronological activity</h2><p class="subtitle">System events and recorded actions. No unobserved thoughts are supplied.</p>
+{% for event in events %}<div class="panel"><p>{{ event.created_at|date:'c' }} · {{ event.kind }}{% if event.persona %} · {{ event.persona.name }}{% endif %}</p><p>{{ event.message }}</p><details><summary>Recorded details{% if event.operation_id %} · operation #{{ event.operation_id }}{% endif %}</summary><pre class="memory-card">{{ event.details }}</pre></details></div>{% empty %}<p>No recorded activity.</p>{% endfor %}
+<p>{% if events.has_previous %}<a href="?page={{ events.previous_page_number }}">Newer</a>{% endif %} Page {{ events.number }} / {{ events.paginator.num_pages }} {% if events.has_next %}<a href="?page={{ events.next_page_number }}">Older</a>{% endif %}</p>
+{% endblock %}

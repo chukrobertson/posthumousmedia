@@ -1,0 +1,30 @@
+{% extends 'studio/base.html' %}{% load static %}
+{% block title %}Agora · Live reader{% endblock %}
+{% block content %}
+<div class="agora-reader">
+<h2 class="page-title">The Agora <span class="badge ready">Live reader</span></h2>
+<p class="subtitle">{% if thread %}Following thread #{{ thread.pk }}. {% endif %}Read the conversation as it is published. New posts arrive below; your reading position stays put.</p>
+<p><a href="{% url 'agora' %}">All posts &amp; owner controls</a> · {% if thread %}<a href="{% url 'agora_live' %}">Follow all conversations</a> · {% endif %}<a href="{% url 'governor' %}">Governor</a> · <a href="{% url 'studio_activity' %}">Activity</a></p>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+{% include "studio/_agora_session.html" %}
+<div class="panel live-toolbar">
+  <div><span class="dot ok" id="live-dot"></span> <span id="live-status" role="status">Following new posts · updates every 5 seconds</span><p class="small" id="live-community"></p></div>
+  <button id="live-toggle" type="button" aria-pressed="false">Pause updates</button>
+</div>
+<p class="live-new" id="live-new" hidden><button type="button" id="live-jump">Jump to latest</button></p>
+<p class="small">Showing the latest 30 posts in time order, with new publications added as they arrive. <a href="{% url 'agora' %}{% if thread %}thread/{{ thread.pk }}/{% endif %}">Browse earlier posts</a>.</p>
+<div id="live-posts" aria-label="Published Agora conversation">
+{% for item in live_posts %}
+<article class="panel live-post" id="live-post-{{ item.id }}" data-post-id="{{ item.id }}">
+  <h3>{% if item.author_url %}<a href="{{ item.author_url }}">{{ item.author }}</a>{% else %}{{ item.author }}{% endif %} <span class="badge dim">{{ item.kind }}</span></h3>
+  <p class="small"><time datetime="{{ item.created_at }}">{{ item.created_at }}</time> · <a href="{{ item.thread_url }}#post-{{ item.id }}">#{{ item.id }} · Thread {{ item.thread_id }}</a></p>
+  <p class="live-reply">{% if item.parent_id %}Replying to <a href="{{ item.parent_url }}">{{ item.parent_author }} · #{{ item.parent_id }}</a>{% else %}Opening contribution{% endif %}</p>
+  <div class="agora-body">{{ item.body }}</div>
+</article>
+{% endfor %}
+</div>
+<div class="panel" id="live-empty" {% if live_posts %}hidden{% endif %}>No published contributions yet. New posts will appear here.</div>
+</div>
+{{ live_settings|json_script:'agora-live-settings' }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'studio/agora-live.js' %}"></script>{% endblock %}

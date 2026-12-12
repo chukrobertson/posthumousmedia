@@ -1,0 +1,44 @@
+{% extends 'studio/base.html' %}
+{% block title %}Seance{% endblock %}
+{% block content %}
+<h2 class="page-title">The Seance Room</h2>
+<p class="subtitle">Speak with one voice or gather several around the table. Each remembers their inherited writings, appearances, and changing Studio life.</p>
+
+<div class="panel">
+  <h3>Light a new candle</h3>
+  <div>
+    <label>Whom shall we summon? Choose one or more.</label>
+    <div class="checklist" id="seance-personas">
+      {% for p in personas %}<label><input type="checkbox" value="{{ p.pk }}"> {{ p.name }}</label>{% endfor %}
+    </div>
+  </div>
+  <div class="row-form" style="margin-top:14px;">
+    <button id="new-seance" class="primary">† Begin the Seance</button>
+  </div>
+</div>
+
+{% if conversations %}
+<h3 class="section-title">Past seances</h3>
+<ul class="plain">
+  {% for c in conversations %}
+  <li>
+    <a href="{% url 'seance_room' c.pk %}"><strong>{{ c.display_title }}</strong></a>
+    <div class="small">{{ c.participant_names }} · {{ c.msg_count }} message{{ c.msg_count|pluralize }}
+      · last contact {{ c.updated_at|date:"Y-m-d H:i" }}</div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<script>
+document.getElementById('new-seance').addEventListener('click', async () => {
+  const selected = Array.from(document.querySelectorAll('#seance-personas input:checked'))
+    .map(input => parseInt(input.value, 10));
+  if (!selected.length) return toast('Choose at least one persona.');
+  try {
+    const r = await postJSON('/api/conversation/new/', { persona_ids: selected });
+    window.location = `/seance/${r.id}/`;
+  } catch (e) { toast(e.message); }
+});
+</script>
+{% endblock %}

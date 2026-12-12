@@ -1,0 +1,57 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Posthumous Media{% endblock %} — Personality Studio</title>
+  <link rel="stylesheet" href="{% static 'studio/app.css' %}">
+</head>
+<body>
+<header class="masthead">
+  <div class="brand">
+    <span class="brand-mark">†</span>
+    <div>
+      <h1>Posthumous Media</h1>
+      <p class="tagline">The Personality Studio — bringing the greats back for one last deadline</p>
+    </div>
+  </div>
+  <div class="status-line">
+    {% if ollama_up %}<span class="dot ok"></span> Ollama: <strong>{{ model|default:"?" }}</strong>
+    {% else %}<span class="dot bad"></span> <a href="{% url 'settings' %}">Ollama unreachable</a>{% endif %}
+  </div>
+</header>
+
+{% if governor_compact %}<div class="governor-strip">
+<a href="{% url 'governor' %}">Governor: {{ governor_compact.config.get_mode_display }}</a> · Independent {{ governor_compact.config.autonomous_enabled|yesno:'authorized,disabled' }}
+· GPU {% if governor_compact.telemetry.gpu_temp_c != None %}{{ governor_compact.telemetry.gpu_temp_c }}°C{% else %}unavailable{% endif %}
+{% if governor_compact.telemetry_stale %}(stale){% endif %} · Allowance {{ governor_compact.remaining_seconds|floatformat:0 }}s
+{% if governor_compact.active %} · Active #{{ governor_compact.active.pk }}{% endif %}
+<form method="post" action="{% url 'governor_control' 'pause' %}" style="display:inline">{% csrf_token %}<button>Pause independent activity</button></form>
+</div>{% endif %}
+<nav class="tabs">
+  <a href="{% url 'agora_live' %}" class="{% if 'agora' in request.resolver_match.url_name %}active{% endif %}">The Agora</a>
+  <a href="{% url 'studio_desk' %}" class="{% if 'studio_desk' in request.resolver_match.url_name or 'studio_project' in request.resolver_match.url_name %}active{% endif %}">Activity desk</a>
+  <a href="{% url 'public_feed_settings' %}" class="{% if request.resolver_match.url_name == 'public_feed_settings' %}active{% endif %}">Public feed</a>
+  <a href="{% url 'governor' %}" class="{% if request.resolver_match.url_name == 'governor' %}active{% endif %}">Governor</a>
+  <a href="{% url 'home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}">Personas</a>
+  <a href="{% url 'deadcast' %}" class="{% if request.resolver_match.url_name == 'deadcast' %}active{% endif %}">The Deadcast</a>
+  <a href="{% url 'deadtalks' %}" class="{% if request.resolver_match.url_name == 'deadtalks' %}active{% endif %}">DeAd Talks</a>
+  <a href="{% url 'diary_index' %}" class="{% if request.resolver_match.url_name in 'diary_index,diary_detail' %}active{% endif %}">Living Diaries</a>
+  <a href="{% url 'seance' %}" class="{% if request.resolver_match.url_name in 'seance,seance_room' %}active{% endif %}">Seance</a>
+  <a href="{% url 'ancient_library' %}" class="{% if request.resolver_match.url_name in 'ancient_library,ancient_text_add,ancient_source_add,ancient_source_check,ancient_sources_check_all,ancient_revision_review' %}active{% endif %}">Text Archive</a>
+  <a href="{% url 'settings' %}" class="{% if request.resolver_match.url_name == 'settings' %}active{% endif %}">Settings</a>
+</nav>
+
+<main class="content">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  Posthumous Media Personality Studio — content is generated parody; the dead have no further comment.
+</footer>
+
+<script src="{% static 'studio/app.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
