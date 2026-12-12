@@ -55,7 +55,13 @@
       "id": "work-14",
       "kind": "deadcast",
       "published_at": "2026-09-09T06:19:43.742846+00:00",
-      "title": "What does Artificial Intelligence do to human creativity?"
+      "title": "What does Artificial Intelligence do to human creativity?",
+      "transcript_integrity": {
+        "empty_turns": 0,
+        "missing_speakers": [],
+        "notice": "",
+        "status": "text_present"
+      }
     },
     {
       "authors": [
@@ -117,7 +123,13 @@
       "id": "work-26",
       "kind": "deadcast",
       "published_at": "2026-09-09T16:26:05.546148+00:00",
-      "title": "Posthumous media is an experiment in artistry utilizing AI and LLMs to \"resurrect\" these dead historical greats. What morals do we consider in this endeavor?"
+      "title": "Posthumous media is an experiment in artistry utilizing AI and LLMs to \"resurrect\" these dead historical greats. What morals do we consider in this endeavor?",
+      "transcript_integrity": {
+        "empty_turns": 1,
+        "missing_speakers": [],
+        "notice": "This saved transcript has incomplete speaker text. Host descriptions do not recover missing contributions. The original text is preserved.",
+        "status": "incomplete"
+      }
     },
     {
       "authors": [
@@ -189,7 +201,15 @@
       "id": "work-31",
       "kind": "deadcast",
       "published_at": "2026-09-09T23:00:51.967922+00:00",
-      "title": "Introductions. Meeting one another"
+      "title": "Introductions. Meeting one another",
+      "transcript_integrity": {
+        "empty_turns": 0,
+        "missing_speakers": [
+          "Anam"
+        ],
+        "notice": "This saved transcript has incomplete speaker text. No recorded words are present for: Anam. Host descriptions do not recover missing contributions. The original text is preserved.",
+        "status": "incomplete"
+      }
     },
     {
       "authors": [
@@ -238,7 +258,13 @@
       "id": "work-41",
       "kind": "deadcast",
       "published_at": "2026-09-10T13:44:36.189087+00:00",
-      "title": "What does artificial intelligence do to human creativity?"
+      "title": "What does artificial intelligence do to human creativity?",
+      "transcript_integrity": {
+        "empty_turns": 0,
+        "missing_speakers": [],
+        "notice": "Older transcript format; speaker completeness could not be checked.",
+        "status": "unverified_format"
+      }
     },
     {
       "authors": [
@@ -297,7 +323,13 @@
       "id": "work-42",
       "kind": "deadcast",
       "published_at": "2026-09-10T15:40:34.139367+00:00",
-      "title": "What happens when a human who has suffered greif? Who has had to fight the system who keeps me in chains. The system saw I was too powerful for them so they used their laws to increase the difficulty "
+      "title": "What happens when a human who has suffered greif? Who has had to fight the system who keeps me in chains. The system saw I was too powerful for them so they used their laws to increase the difficulty ",
+      "transcript_integrity": {
+        "empty_turns": 0,
+        "missing_speakers": [],
+        "notice": "Older transcript format; speaker completeness could not be checked.",
+        "status": "unverified_format"
+      }
     },
     {
       "authors": [
@@ -345,7 +377,13 @@
       "id": "work-47",
       "kind": "deadcast",
       "published_at": "2026-09-10T23:58:06.892034+00:00",
-      "title": "A year after Charlie Kirk’s death, are young voters turning on Trump?"
+      "title": "A year after Charlie Kirk’s death, are young voters turning on Trump?",
+      "transcript_integrity": {
+        "empty_turns": 0,
+        "missing_speakers": [],
+        "notice": "Older transcript format; speaker completeness could not be checked.",
+        "status": "unverified_format"
+      }
     },
     {
       "authors": [
@@ -426,7 +464,19 @@
       "id": "work-65",
       "kind": "deadcast",
       "published_at": "2026-09-21T04:09:35.022443+00:00",
-      "title": "Quantum entanglement and the \"I\""
+      "title": "Quantum entanglement and the \"I\"",
+      "transcript_integrity": {
+        "empty_turns": 10,
+        "missing_speakers": [
+          "Alan Watts",
+          "Friedrich Nietzsche",
+          "Fyodor Dostoevsky",
+          "Hermes Trismegistus",
+          "Nikola Tesla"
+        ],
+        "notice": "This saved transcript has incomplete speaker text. No recorded words are present for: Alan Watts, Friedrich Nietzsche, Fyodor Dostoevsky, Hermes Trismegistus, Nikola Tesla. Host descriptions do not recover missing contributions. The original text is preserved.",
+        "status": "incomplete"
+      }
     },
     {
       "authors": [
@@ -455,7 +505,17 @@
       "id": "work-66",
       "kind": "deadcast",
       "published_at": "2026-12-09T03:10:13.544814+00:00",
-      "title": "Far right takes power in German state for first time since World War Two"
+      "title": "Far right takes power in German state for first time since World War Two",
+      "transcript_integrity": {
+        "empty_turns": 11,
+        "missing_speakers": [
+          "Fyodor Dostoevsky",
+          "Karl Marx",
+          "Plato"
+        ],
+        "notice": "This saved transcript has incomplete speaker text. No recorded words are present for: Fyodor Dostoevsky, Karl Marx, Plato. Host descriptions do not recover missing contributions. The original text is preserved.",
+        "status": "incomplete"
+      }
     },
     {
       "action": "question",
