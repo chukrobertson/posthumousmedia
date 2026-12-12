@@ -325,6 +325,8 @@ def validate(op, data):
         if not 2<=len(speakers)<=6 or member.project.creator_id not in speakers:
             raise ValueError('An episode needs actual contributions from its host and at least one independently accepted guest, with at most six speakers.')
     if action=='contribute':
+        from studio.services.deadcast import has_spoken_words
+        if not has_spoken_words(data['body']):raise ValueError('Speaker labels alone are not a recorded contribution or a voluntary refusal.')
         if member.project.members.filter(status='accepted').count()<2:raise ValueError('Wait for another persona to accept independently.')
         if member.project.entries.filter(kind='contribute').count()>=MAX_TURNS:raise ValueError('This episode reached its finite turn limit.')
         if len(data['body'])>2500:raise ValueError('A Deadcast turn may contain at most 2500 characters.')
@@ -357,6 +359,10 @@ def _publish(op, entry, project, kind, title, body, invocations):
     gen=Generation.objects.create(kind=kind,title=title,markdown=body,model=op.model,
         prompt='Voluntary Studio project #'+str(project.pk)+'. Exact delivery: '+json.dumps(invocations),status='complete')
     people=list(project.members.filter(persona_id__in=MemoryOperation.objects.filter(pk__in=invocations).values('persona_id')).values_list('persona_id',flat=True))
+    if kind=='deadcast':
+        from studio.services.deadcast import validate_transcript
+        from studio.models import Persona
+        validate_transcript(body,Persona.objects.filter(pk__in=people).values_list('name',flat=True))
     gen.personas.set(people)
     conservation.conserve_generation(gen,invocation_ids=invocations)
     entry.generation=gen;entry.visibility='studio';entry.save(update_fields=['generation','visibility'])

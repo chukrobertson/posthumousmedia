@@ -74,9 +74,18 @@ def conserve_generation(generation, historical=False, invocation_ids=None, recip
     for persona in ([recipient] if recipient is not None else generation.personas.all()):
         from studio.models import MemoryOperation
         invocations = list(MemoryOperation.objects.filter(persona=persona, pk__in=invocation_ids or [],
-            status='succeeded').exclude(kind__in=['consolidate','introspect']))
-        own = (participation_excerpt(generation.markdown, persona.name)
-               if generation.kind == 'deadcast' else generation.markdown)
+            status='succeeded').exclude(kind__in=['consolidate','introspect']).order_by('created_at','id'))
+        if generation.kind=='deadcast' and invocations:
+            from studio.services.deadcast import strip_controls
+            # Attributed invocation output is stronger evidence than parsing
+            # names out of a published script (which can contain inner headings).
+            own='\n\n'.join(op.result.get('action',{}).get('body','') if op.kind=='studio'
+                else strip_controls(op.result.get('text','')) if op.kind=='deadcast_host'
+                else op.result.get('text','') for op in invocations)
+        else:
+            own = (participation_excerpt(generation.markdown, persona.name,
+                       participant_names=list(generation.personas.values_list('name',flat=True)))
+                   if generation.kind == 'deadcast' else generation.markdown)
         row, created = ConservedEncounter.objects.get_or_create(
             persona=persona, source_key=f'generation:{generation.pk}', defaults={
                 'label': generation.title[:300], 'kind': generation.kind,

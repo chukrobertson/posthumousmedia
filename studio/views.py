@@ -727,6 +727,7 @@ def api_deadcast_run(request):
             parts.append(delta)
         text = ''.join(parts)
         spoken = deadcast_service.strip_controls(text)
+        if not deadcast_service.has_spoken_words(spoken):raise RuntimeError('The host returned no publishable words. No empty turn was counted.')
         speakers = deadcast_service.parse_next(text, eligible)
         next_state = deadcast_service.parse_state(text, table_state)
         if spoken:
@@ -800,10 +801,7 @@ def api_deadcast_run(request):
                     if contribution_count >= 48:
                         break
                     persona = by_name[name]
-                    turns[name] += 1
-                    contribution_count += 1
-                    spoken_names.add(name)
-                    if turns[name] > 1:
+                    if turns[name] > 0:
                         floor_note = 'The host has returned the microphone to you.'
                     else:
                         floor_note = 'The host has given you the microphone.'
@@ -822,7 +820,7 @@ def api_deadcast_run(request):
                             names,
                             table_state,
                             floor_note,
-                            guest_research.get(name, '') if turns[name] == 1 else '',
+                            guest_research.get(name, '') if turns[name] == 0 else '',
                         ),
                         model=model,
                         options={'num_predict': min(600, max(192, remaining))}, kind='deadcast_guest',
@@ -832,6 +830,11 @@ def api_deadcast_run(request):
                         guest_parts.append(delta)
                         transcript_parts.append(delta)
                         yield 'delta', delta
+                    if not deadcast_service.has_spoken_words(''.join(guest_parts)):
+                        raise RuntimeError(f'{name} returned no recorded words. This is not a voluntary decline; no empty turn was counted.')
+                    turns[name] += 1
+                    contribution_count += 1
+                    spoken_names.add(name)
                     used = int(stats.get('eval_count') or 0)
                     if used <= 0:
                         used = max(1, len(''.join(guest_parts).split()) * 4 // 3)
@@ -871,7 +874,9 @@ def api_deadcast_run(request):
                     yield 'delta', payload
             transcript_parts.append('\n\n')
 
-            markdown = deadcast_service.strip_controls(''.join(transcript_parts))
+            # Host production directives were removed within each host turn.
+            # Never run that filter over guests' actual published sentences.
+            markdown = ''.join(transcript_parts).strip()
             guest_labels = [deadcast_service.speaker_heading(name).strip() for name in names]
             if contribution_count == 0 or not any(label in markdown for label in guest_labels):
                 raise RuntimeError(
@@ -880,6 +885,7 @@ def api_deadcast_run(request):
                 )
             title = topic.splitlines()[0].strip()[:200] if topic else 'The Deadcast'
             participants = [by_name[name] for name in names if name in spoken_names] + [host]
+            deadcast_service.validate_transcript(markdown,[p.name for p in participants])
             research_record = '\n\n'.join(
                 f'RESEARCH FOR {name.upper()}\n{block}'
                 for name, block in guest_research.items()
@@ -902,7 +908,8 @@ def api_deadcast_run(request):
                 model=model,
             )
             for persona in participants:
-                own_audio = deadcast_service.participation_excerpt(markdown, persona.name)
+                own_audio = deadcast_service.participation_excerpt(markdown, persona.name,
+                    participant_names=[p.name for p in participants])
                 if not own_audio:
                     continue
                 evolution.evolve_async(

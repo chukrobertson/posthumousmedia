@@ -199,6 +199,14 @@ class ActivityTests(ActivityTestBase):
         self.responses.append(choice('publish_episode',body='Made up reply.'));a.process(op)
         self.assertEqual(op.status,'failed');self.assertFalse(Generation.objects.exists())
 
+    def test_heading_only_turn_is_a_recording_failure_not_a_voluntary_refusal(self):
+        project=self.project('deadcast');self.run_choice(self.nietzsche,project=project,action='accept')
+        op=a.opportunity(self.nietzsche,project=project)
+        self.responses.append(choice('contribute',body='### NIETZSCHE'));a.process(op);op.refresh_from_db()
+        self.assertEqual(op.status,'failed');self.assertIn('labels alone',op.error)
+        self.assertFalse(project.entries.filter(kind='contribute').exists())
+        self.assertFalse(MemoryOperation.objects.filter(kind='consolidate',sources__source_key=f'operation:{op.pk}:experience').exists())
+
     def test_cancellation_and_empty_output_preserve_history_without_publication(self):
         for response in [engine.Cancelled('Owner cancelled.'),'']:
             op=a.opportunity(self.ada);self.responses.append(response);a.process(op)

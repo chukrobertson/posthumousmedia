@@ -19,7 +19,10 @@ STATE: <at most 120 words preserving the episode question, distinct claims, disa
 NEXT: <one or two names chosen only from: {eligible_names}>
 
 The STATE and NEXT lines are removed from the published episode. Never mention them aloud. During \
-the closing, give a concise synthesis that preserves disagreement; do not emit production lines."""
+the closing, give a concise synthesis that preserves disagreement; do not emit production lines.
+Attribute a guest's position only to their supplied recorded words. Your table-state notes are your
+fallible summary, not additional guest speech or independent evidence. A missing or empty turn is
+not a recorded contribution or proof of a voluntary refusal; do not invent a response to fill it."""
 
 GUEST_ROLE = """You are {name}, appearing on The Deadcast with host {host_name}. Other invited \
 guests: {guest_names}. {floor_note}
@@ -40,9 +43,9 @@ RECENT_TRANSCRIPT_CHARS = 8000
 PERSONA_MEMORY_CHARS = 12000
 TABLE_STATE_WORDS = 120
 
-CONTROL_RE = re.compile(r'^(?:STATE|NEXT|CLOSE):?\s*(.*)$', re.MULTILINE | re.IGNORECASE)
-NEXT_RE = re.compile(r'^NEXT:?\s*(.*)$', re.MULTILINE | re.IGNORECASE)
-STATE_RE = re.compile(r'^STATE:?\s*(.*)$', re.MULTILINE | re.IGNORECASE)
+CONTROL_RE = re.compile(r'^[ \t]*(?:STATE|NEXT|CLOSE):[ \t]*(.*)$', re.MULTILINE | re.IGNORECASE)
+NEXT_RE = re.compile(r'^[ \t]*NEXT:[ \t]*(.*)$', re.MULTILINE | re.IGNORECASE)
+STATE_RE = re.compile(r'^[ \t]*STATE:[ \t]*(.*)$', re.MULTILINE | re.IGNORECASE)
 
 
 def speaker_heading(name, host=False):
@@ -140,7 +143,7 @@ def host_messages(
 
     user = f'PINNED EPISODE QUESTION:\n{topic}\n\n'
     if table_state:
-        user += f'CURRENT TABLE STATE:\n{table_state}\n\n'
+        user += f'HOST NOTES (fallible summary, not additional guest speech):\n{table_state}\n\n'
     if transcript:
         user += f'RECENT VERBATIM AUDIO:\n{transcript[-RECENT_TRANSCRIPT_CHARS:]}\n\n'
     memory_block = compact_memory(host_persona, topic)
@@ -148,7 +151,7 @@ def host_messages(
         return memory.context_messages(persona_builder.persona_system(host_persona)+'\n\n'+role,
             f'PINNED EPISODE QUESTION:\n{topic}\n\n{instruction}', memory_block,
             recent_verbatim_audio=transcript[-RECENT_TRANSCRIPT_CHARS:],
-            current_table_state=table_state, research=research_block)
+            host_notes=('Fallible host summary; not additional guest speech:\n'+table_state) if table_state else '', research=research_block)
     if memory_block:
         user += f'HOST MEMORY:\n{memory_block}\n\n'
     if research_block:
@@ -185,14 +188,14 @@ def guest_messages(
     )
     user = f'PINNED EPISODE QUESTION:\n{topic}\n\n'
     if table_state:
-        user += f'CURRENT TABLE STATE:\n{table_state}\n\n'
+        user += f'HOST NOTES (fallible summary, not additional guest speech):\n{table_state}\n\n'
     if transcript:
         user += f'RECENT VERBATIM AUDIO:\n{transcript[-RECENT_TRANSCRIPT_CHARS:]}\n\n'
     memory_block = compact_memory(persona, topic)
     if memory.unified(persona):
         return memory.context_messages(system, f'PINNED EPISODE QUESTION:\n{topic}\nAnswer the host now.',
             memory_block, recent_verbatim_audio=transcript[-RECENT_TRANSCRIPT_CHARS:],
-            current_table_state=table_state, research=research_block)
+            host_notes=('Fallible host summary; not additional guest speech:\n'+table_state) if table_state else '', research=research_block)
     if memory_block:
         user += f'YOUR MEMORY:\n{memory_block}\n\n'
     if research_block:
@@ -208,6 +211,7 @@ def parse_next(text, eligible_names):
     chosen = []
     for part in re.split(r',| and ', matches[-1]):
         candidate = part.strip().strip('.')
+        if not candidate:continue
         for name in eligible_names:
             if candidate.casefold() in name.casefold() and name not in chosen:
                 chosen.append(name)
@@ -229,9 +233,54 @@ def strip_controls(text):
     ).strip()
 
 
-def participation_excerpt(markdown, persona_name, max_chars=6000):
+def has_spoken_words(text):
+    """Formatting labels alone are not a contribution or a voluntary decision."""
+    return any(line.strip() and not re.match(r'^#{1,6}[ \t]+',line.strip()) for line in (text or '').splitlines())
+
+
+def transcript_turns(markdown, participant_names=None):
+    """Parse application speaker labels, retaining inner argument headings.
+
+    A legacy uncredited HOST marker is still a boundary, never another guest's
+    words. This is a text-presence check, not proof of historical delivery.
+    """
+    names={name.casefold():name for name in participant_names or []}
+    markers=[]
+    for match in re.finditer(r'^#{2,3}[ \t]+([^\r\n]+)[ \t]*$',markdown or '',re.MULTILINE):
+        label=match.group(1).strip()
+        speaker=re.sub(r'[ \t]+[—-][ \t]+HOST$','',label,flags=re.IGNORECASE)
+        host=speaker!=label
+        if names and speaker.casefold() not in names and not host:continue
+        markers.append((match,names.get(speaker.casefold(),speaker),host))
+    return [{'speaker':name,'host':host,'heading':match.group(0),
+        'body':(markdown or '')[match.end():markers[index+1][0].start() if index+1<len(markers) else len(markdown or '')].strip()}
+        for index,(match,name,host) in enumerate(markers)]
+
+
+def transcript_integrity(markdown, participant_names):
+    names=list(dict.fromkeys(participant_names));turns=transcript_turns(markdown,names)
+    if not turns:return {'status':'unverified_format','missing_speakers':[],
+        'empty_turns':0,'notice':'Older transcript format; speaker completeness could not be checked.'}
+    spoken={turn['speaker'].casefold() for turn in turns if has_spoken_words(turn['body'])}
+    missing=[name for name in names if name.casefold() not in spoken]
+    empty=sum(not has_spoken_words(turn['body']) for turn in turns)
+    incomplete=bool(missing or empty)
+    return {'status':'incomplete' if incomplete else 'text_present','missing_speakers':missing,
+        'empty_turns':empty,'notice':('This saved transcript has incomplete speaker text'+
+            ('. No recorded words are present for: '+', '.join(missing) if missing else '')+
+            '. Host descriptions do not recover missing contributions. The original text is preserved.') if incomplete else ''}
+
+
+def validate_transcript(markdown, participant_names):
+    names=list(dict.fromkeys(participant_names))
+    integrity=transcript_integrity(markdown,names)
+    if not 2<=len(names)<=6 or integrity['status']!='text_present':
+        raise ValueError('A complete Deadcast needs recorded words from each of its 2–6 credited speakers; headings alone are not speech.')
+    return integrity
+
+
+def participation_excerpt(markdown, persona_name, max_chars=6000, participant_names=None):
     """Return only one persona's recorded turns for their continuity update."""
-    target = persona_name.upper()
-    sections = re.split(r'(?=^### )', markdown or '', flags=re.MULTILINE)
-    own = [section.strip() for section in sections if section.startswith(f'### {target}\n') or section.startswith(f'### {target} — HOST\n')]
+    own=[turn['heading']+'\n\n'+turn['body'] for turn in transcript_turns(markdown,participant_names)
+        if turn['speaker'].casefold()==persona_name.casefold() and has_spoken_words(turn['body'])]
     return '\n\n'.join(own)[:max_chars]

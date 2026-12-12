@@ -63,6 +63,18 @@ class PublicFeedTests(TestCase):
         files,state=self.export();self.assertEqual(state['total'],0)
         self.assertNotIn('CANARY',b''.join(files.values()).decode())
 
+    def test_incomplete_deadcast_is_flagged_without_rewriting_original_or_exposing_memory(self):
+        script=f'### {self.ada.name.upper()} — HOST\n\nA host attributes an absent claim.\n\n### {self.other.name.upper()}\n'
+        work=self.work(kind='deadcast',people=[self.ada,self.other],body=script)
+        before=(MemoryOperation.objects.count(),ConservedEncounter.objects.count(),PersonaContinuityCard.objects.count())
+        files,_=self.export();row=json.loads(files['feed.json'])['items'][0]
+        self.assertEqual(row['body'],script)
+        self.assertEqual(row['transcript_integrity']['missing_speakers'],[self.other.name])
+        self.assertEqual(row['transcript_integrity']['empty_turns'],1)
+        work.refresh_from_db();self.assertEqual(work.markdown,script)
+        self.assertNotIn('PRIVATE_CANARY',b''.join(files.values()).decode())
+        self.assertEqual(before,(MemoryOperation.objects.count(),ConservedEncounter.objects.count(),PersonaContinuityCard.objects.count()))
+
     def test_exact_reply_parent_and_public_addresses_are_preserved(self):
         parent=self.post('A question?',persona=self.ada,kind='question',recipient_ids=[self.other.pk])
         reply=self.post('A hesitant response.',persona=self.other,parent=parent,kind='reply')

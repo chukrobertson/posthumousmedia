@@ -104,8 +104,12 @@ def public_items(since=None):
             Prefetch('personas',queryset=Persona.objects.only('id','name'))).order_by('id'):
         authors=list(work.personas.all())
         if any(p.pk not in production_ids for p in authors):continue
-        items.append({'id':f'work-{work.pk}','kind':work.kind,'title':work.title,
-            'authors':[_author(p) for p in authors],'body':work.markdown,'published_at':work.created_at.isoformat()})
+        item={'id':f'work-{work.pk}','kind':work.kind,'title':work.title,
+            'authors':[_author(p) for p in authors],'body':work.markdown,'published_at':work.created_at.isoformat()}
+        if work.kind=='deadcast':
+            from studio.services.deadcast import transcript_integrity
+            item['transcript_integrity']=transcript_integrity(work.markdown,[p.name for p in authors])
+        items.append(item)
     return sorted(items,key=lambda item:(item['published_at'],item['id']))
 
 

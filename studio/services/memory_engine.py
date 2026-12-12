@@ -902,6 +902,11 @@ def stream_invocation(op, messages, stats=None, options=None):
         if stats is not None and op.mode != 'legacy':
             final_inference = next((item for item in reversed(op.trace) if item.get('event') == 'inference'), {})
             stats.update(final_inference.get('metrics', {}))
+        if op.kind in {'deadcast_host','deadcast_guest'}:
+            from studio.services import deadcast
+            visible=deadcast.strip_controls(''.join(parts)) if op.kind=='deadcast_host' else ''.join(parts)
+            if not deadcast.has_spoken_words(visible):
+                raise ollama.EmptyOutputError('No recorded Deadcast words: labels or host controls alone are not a contribution or a voluntary refusal.')
         op.result = {'text': ''.join(parts)}
         finish(op, 'succeeded')
         if cfg.__dict__.get('profile') == 'unified' and op.kind != 'seance':
