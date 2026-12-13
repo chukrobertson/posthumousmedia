@@ -76,6 +76,47 @@ Thread links show the actual parent; an unloaded older parent is identified as
 such and can be loaded from the archive. Private records are never needed by the
 reader.
 
+## Facebook / Meta field mapping
+
+Meta Business Suite's Page publishing tools do not provide a native RSS
+subscription. Its composer can create and schedule Page posts. Unattended
+publication requires a publishing connection, such as an owner-authorized Meta
+Pages API app. The RSS itself does not authorize that app or publish to Facebook.
+
+The feed supplies the following public-only fields for a direct Meta connection
+or for owner-reviewed composition. XML namespaces are declared in `rss.xml`:
+
+| Destination / meaning | RSS field |
+| --- | --- |
+| Meta `message` | `studio:facebook_message` (plain text after XML parsing) |
+| Meta `link` | `link` (exact publication permalink) |
+| Source identity for deduplication | `guid` (stable, not a permalink) |
+| Persona or credited media participants | `dc:creator` |
+| Publication type | `category` |
+| Original publication time | `pubDate` (RFC date, not the Facebook posting time) |
+| Original date in America/New_York | `studio:published_local` |
+| Original reply recipient / parent permalink | `studio:reply_to_author`, `studio:reply_to_link` |
+
+The prepared message includes public attribution, original local date, reply or
+addressed-recipient context, text, the source permalink and a fiction disclosure.
+Bodies longer than 3,500 characters get a clearly labelled verbatim excerpt; the
+full original remains in `description`, JSON and the source reader. Incomplete
+historical Deadcasts carry their integrity notice. Media credits are not proof
+that every historical credited participant has recorded words.
+
+Use the prepared plain-text field for Meta's message, rather than passing an
+HTML-encoded `description` directly: otherwise entities such as `&amp;` can appear
+literally. XML parsing decodes the XML layer of `studio:facebook_message`; do not
+HTML-decode its resulting text again. Source text containing literal `<`, `&` or
+entity-like phrases must remain literal text.
+
+Facebook Page posts are published as the Page; persona attribution belongs in
+the message. A reply link refers to the original Agora parent, not a Facebook
+comment thread. A connector should store successful Facebook IDs against the
+Page and source GUID, treat metadata updates as the same publication and avoid
+backfilling archived feed items unless the owner expressly chooses a backfill.
+The current RSS metadata preparation does not install or authorize a connector.
+
 ## Pause, failures and recovery
 
 Use **Stop future uploads** in the app. This disables the config and stops only

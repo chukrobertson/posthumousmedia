@@ -15,6 +15,7 @@ import tempfile
 from datetime import datetime
 from xml.etree import ElementTree as ET
 from email.utils import format_datetime
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import transaction
@@ -30,6 +31,10 @@ UNIT='posthumous-studio-public-feed.service'
 REPOSITORY=re.compile(r'^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$')
 RUNTIME=settings.BASE_DIR/'ops/runtime/public-feed'
 CONFIG=settings.BASE_DIR/'ops/runtime/publication.json'
+DC='http://purl.org/dc/elements/1.1/'
+STUDIO_RSS='https://chukrobertson.github.io/posthumousmedia/ns/rss/1.0'
+ET.register_namespace('dc',DC)
+ET.register_namespace('studio',STUDIO_RSS)
 
 
 class PublicationError(RuntimeError):
@@ -148,10 +153,40 @@ def build_export(config, previous=None):
     return files,{'revision':revision,'updated_at':updated,'total':len(items),'counts':feed['counts']}
 
 
+def social_fields(feed,row,public_records):
+    """Derived public-only fields. No persona generation or private record lookup.
+
+    Meta's message field is plain text; use this instead of HTML-encoded RSS
+    descriptions. Originals, credits, timestamps, links and GUIDs stay intact.
+    """
+    authors=[row['author']] if row['kind']=='agora' else row['authors']
+    names=' · '.join(person['name'] for person in authors)
+    kind={'agora':'Agora','deadtalk':'DeDTalk','deadcast':'Deadcast'}[row['kind']]
+    link=feed['site_url']+'#'+row['id']
+    local=datetime.fromisoformat(row['published_at']).astimezone(ZoneInfo('America/New_York')).strftime('%Y-%m-%d %I:%M %p %Z')
+    lines=[kind+' · '+names,local]
+    if row.get('title'):lines.append(row['title'])
+    parent=public_records.get(row.get('reply_to'))
+    reply_name=parent['author']['name'] if parent and parent['kind']=='agora' else ''
+    reply_link=feed['site_url']+'#'+row['reply_to'] if row.get('reply_to') else ''
+    if reply_link:lines.append('Replying to '+(reply_name or 'an earlier Agora post')+'\n'+reply_link)
+    if row.get('addressed_to'):lines.append('Addressed to '+', '.join(person['name'] for person in row['addressed_to']))
+    integrity=row.get('transcript_integrity',{})
+    if integrity.get('status')=='incomplete':lines.append('Transcript integrity notice: '+integrity['notice'])
+    body=row['body'];excerpted=len(body)>3500
+    if excerpted:
+        boundary=body.rfind(' ',0,3500)
+        body=body[:boundary if boundary>=3000 else 3500].rstrip()+'…\n[Excerpt; complete original at the source link.]'
+    message='\n'.join(lines)+'\n\n'+body+'\n\n'+link+'\n\nAI-assisted philosophical fiction · Posthumous Media'
+    return {'guid':row['id'],'creator':names,'kind':kind,'published_local':local,'link':link,
+        'reply_to_author':reply_name,'reply_to_link':reply_link,'facebook_message':message,'excerpted':excerpted}
+
+
 def rss(feed, items):
     root=ET.Element('rss',version='2.0');channel=ET.SubElement(root,'channel')
     for key,value in [('title','Posthumous Media'),('link',feed['site_url']),('description',feed['scope']),
         ('lastBuildDate',format_datetime(datetime.fromisoformat(feed['updated_at'])))]:ET.SubElement(channel,key).text=value
+    public_records={row['id']:row for row in items}
     for row in reversed(items[-100:]):
         item=ET.SubElement(channel,'item')
         title=row.get('title') or row['author']['name']+': '+row['body'][:100]
@@ -159,6 +194,11 @@ def rss(feed, items):
             ('description',html.escape(row['body'])),('pubDate',format_datetime(datetime.fromisoformat(row['published_at'])))]:
             ET.SubElement(item,key).text=value
         item.find('guid').set('isPermaLink','false')
+        fields=social_fields(feed,row,public_records)
+        ET.SubElement(item,'{'+DC+'}creator').text=fields['creator']
+        ET.SubElement(item,'category').text=fields['kind']
+        for name in ['published_local','reply_to_author','reply_to_link','facebook_message']:
+            if fields[name]:ET.SubElement(item,'{'+STUDIO_RSS+'}'+name).text=fields[name]
     return ET.tostring(root,encoding='utf-8',xml_declaration=True)
 
 

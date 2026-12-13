@@ -118,6 +118,50 @@ class PublicFeedTests(TestCase):
         self.assertIn('&lt;img',text);self.assertNotIn('<img',text)
         self.assertEqual(rss.find('channel/item/guid').attrib['isPermaLink'],'false')
 
+    def test_social_fields_preserve_exact_author_parent_link_and_plain_text(self):
+        parent=self.post('An exact older question.',persona=self.ada)
+        reply=self.post('An answer with <literal> & "quoted" text.\nA second line.',persona=self.other,parent=parent,kind='reply')
+        files,_=self.export();rss=ET.fromstring(files['rss.xml'])
+        item=next(i for i in rss.findall('channel/item') if i.findtext('guid')==f'agora-{reply.pk}')
+        self.assertEqual(item.findtext('{'+feed.DC+'}creator'),self.other.name)
+        self.assertEqual(item.findtext('{'+feed.STUDIO_RSS+'}reply_to_author'),self.ada.name)
+        self.assertEqual(item.findtext('{'+feed.STUDIO_RSS+'}reply_to_link'),self.config['site_url']+f'#agora-{parent.pk}')
+        text=item.findtext('{'+feed.STUDIO_RSS+'}facebook_message')
+        self.assertIn(reply.body,text);self.assertNotIn('&lt;',text);self.assertNotIn('&amp;',text)
+        self.assertIn(self.other.name,text);self.assertIn('Replying to '+self.ada.name,text)
+        self.assertIn(self.config['site_url']+f'#agora-{reply.pk}',text)
+        self.assertIn('AI-assisted philosophical fiction',text)
+
+    def test_media_credits_and_missing_transcript_notice_survive_social_mapping(self):
+        body=f'### {self.ada.name.upper()} — HOST\n\nA host speaks.\n\n### {self.other.name.upper()}\n'
+        self.work(kind='deadcast',people=[self.ada,self.other],body=body)
+        files,_=self.export();item=ET.fromstring(files['rss.xml']).find('channel/item')
+        creators=item.findtext('{'+feed.DC+'}creator')
+        self.assertIn(self.ada.name,creators);self.assertIn(self.other.name,creators)
+        text=item.findtext('{'+feed.STUDIO_RSS+'}facebook_message')
+        self.assertIn('Transcript integrity notice:',text);self.assertIn(self.other.name,text)
+        self.assertEqual(item.findtext('category'),'Deadcast')
+
+    def test_long_social_excerpt_is_labelled_and_full_rss_body_is_preserved(self):
+        body='An actual recorded sentence. '*250
+        row=self.work(body=body)
+        files,_=self.export();item=ET.fromstring(files['rss.xml']).find('channel/item')
+        self.assertEqual(item.findtext('description'),body)
+        message=item.findtext('{'+feed.STUDIO_RSS+'}facebook_message')
+        self.assertIn('[Excerpt; complete original at the source link.]',message)
+        self.assertIn(self.config['site_url']+f'#work-{row.pk}',message)
+        self.assertLess(len(message),len(body))
+
+    def test_rss_guids_and_dates_do_not_change_when_social_metadata_is_added(self):
+        post=self.post(persona=self.ada)
+        files,_=self.export();item=ET.fromstring(files['rss.xml']).find('channel/item')
+        self.assertEqual(item.findtext('guid'),f'agora-{post.pk}')
+        self.assertEqual(item.find('guid').attrib['isPermaLink'],'false')
+        self.assertEqual(item.findtext('link'),self.config['site_url']+f'#agora-{post.pk}')
+        from email.utils import parsedate_to_datetime
+        self.assertEqual(parsedate_to_datetime(item.findtext('pubDate')),post.created_at.replace(microsecond=0))
+        self.assertRegex(item.findtext('{'+feed.STUDIO_RSS+'}published_local'),r'\d{4}-\d{2}-\d{2} \d{2}:\d{2} [AP]M (?:EST|EDT)')
+
     def test_public_window_state_exposes_no_hardware_or_private_activity(self):
         cfg=GovernorConfig.objects.get(pk=1);cfg.autonomous_enabled=cfg.worker_enabled=True;cfg.save()
         grant=ComputeAllowance.objects.create(key='public-window',kind='manual',starts_at=timezone.now(),ends_at=timezone.now()+timedelta(minutes=15),limit_seconds=100)
