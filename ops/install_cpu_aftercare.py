@@ -35,10 +35,13 @@ def run(args):
 def main():
     config_path = PROJECT / 'ops/runtime/cpu-aftercare.json'
     upgrade = '--upgrade' in sys.argv
+    enabled = True
     if config_path.exists():
         installed = json.loads(config_path.read_text())
         # Installation metadata can be retained while GPU aftercare is selected.
-        installed.pop('enabled',None)
+        enabled = installed.pop('enabled',True)
+        if type(enabled) is not bool:
+            raise RuntimeError('The saved aftercare placement selection is invalid.')
         binding = Binding(name='cpu_aftercare', placement='cpu_only', **installed)
         if not upgrade:
             cpu_service.start_owned(binding)
@@ -150,7 +153,7 @@ UMask=0077
             raise RuntimeError('Owned CPU provider did not become ready.')
         # Publish application routing only after service/limits are verified.
         temporary = config_path.with_suffix('.tmp')
-        temporary.write_text(json.dumps(config, indent=2) + '\n')
+        temporary.write_text(json.dumps({**config,'enabled':enabled}, indent=2) + '\n')
         temporary.chmod(0o600)
         temporary.replace(config_path)
     except BaseException:
