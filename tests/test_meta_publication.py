@@ -202,6 +202,41 @@ class MetaTests(TestCase):
         self.assertNotIn('SECRET',str(caught.exception))
 
     @mock.patch('studio.services.ollama.is_running',return_value=False)
+    def test_connection_failure_is_visible_without_flash_cookies_and_never_echoes_token(self,running):
+        for error,expected in [
+            (meta.MetaError('Meta rejected this request (HTTP 400, code 190). Check Page authorization.'),'HTTP 400, code 190'),
+            (RuntimeError('SUBMITTED_PRIVATE_CANARY'),'The Meta operation could not be completed.'),
+        ]:
+            with self.subTest(error=type(error).__name__),mock.patch.object(meta,'connect',side_effect=error):
+                response=self.client.post('/studio/meta/connect/',{'page_token':'SUBMITTED_PRIVATE_CANARY'})
+            self.assertContains(response,'Page connection failed.',status_code=400)
+            self.assertContains(response,expected,status_code=400)
+            self.assertNotContains(response,'SUBMITTED_PRIVATE_CANARY',status_code=400)
+            self.assertNotIn('Location',response)
+            self.assertIn('no-store',response['Cache-Control'])
+
+    @mock.patch('studio.services.ollama.is_running',return_value=False)
+    def test_verified_result_survives_missing_flash_cookie_and_form_precedes_preview(self,running):
+        with mock.patch.object(meta,'_api',return_value=self.identity):
+            response=self.client.post('/studio/meta/connect/',{'page_token':'SUBMITTED_PRIVATE_CANARY'})
+        self.assertRedirects(response,'/studio/meta/?connection=verified#meta-result',fetch_redirect_response=False)
+        self.client.cookies.clear()
+        response=self.client.get(response['Location'])
+        self.assertContains(response,'The Posthumous Media Page was verified. Posting is still paused;')
+        self.assertNotContains(response,'SUBMITTED_PRIVATE_CANARY')
+        body=response.content.decode()
+        self.assertLess(body.index('id="meta-token"'),body.index('Review the prepared message'))
+        meta._write_config({'page_id':meta.PAGE_ID,'enabled':False,'connected':False})
+        self.assertNotContains(self.client.get('/studio/meta/?connection=verified'),'The Posthumous Media Page was verified.')
+
+    def test_failed_connection_with_unavailable_renderer_has_no_debug_secret(self):
+        with mock.patch.object(meta,'connect',side_effect=RuntimeError('SUBMITTED_PRIVATE_CANARY')),mock.patch('studio.meta_views._page',side_effect=RuntimeError('renderer unavailable')):
+            response=self.client.post('/studio/meta/connect/',{'page_token':'SUBMITTED_PRIVATE_CANARY'})
+        self.assertEqual(response.status_code,503)
+        self.assertNotContains(response,'SUBMITTED_PRIVATE_CANARY',status_code=503)
+        self.assertNotContains(response,'renderer unavailable',status_code=503)
+
+    @mock.patch('studio.services.ollama.is_running',return_value=False)
     def test_owner_ui_is_read_only_scoped_csrf_protected_and_never_displays_token(self,running):
         response=self.client.get('/studio/meta/');self.assertEqual(response.status_code,200)
         self.assertNotContains(response,'SECRET_CREDENTIAL_CANARY')
@@ -211,7 +246,7 @@ class MetaTests(TestCase):
         self.assertEqual(self.client.get(url).status_code,405)
         with mock.patch.object(meta,'connect',side_effect=RuntimeError('SECRET_TOKEN_VALUE')):
             response=self.client.post(url,{'page_token':'SECRET_TOKEN_VALUE'},follow=True)
-        self.assertNotContains(response,'SECRET_TOKEN_VALUE')
+        self.assertNotContains(response,'SECRET_TOKEN_VALUE',status_code=400)
         with mock.patch.object(meta,'enable') as enable:
             self.client.post('/studio/meta/enable/',{});enable.assert_not_called()
 
