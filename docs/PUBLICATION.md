@@ -119,6 +119,18 @@ RSS metadata alone does not install or authorize a connector.
 
 ## Direct Meta Page connection
 
+The public privacy policy is at
+`https://chukrobertson.github.io/posthumousmedia/privacy.html`, with data deletion
+instructions at `https://chukrobertson.github.io/posthumousmedia/data-deletion.html`.
+For another installation, publish and review its own policy and contact channel.
+These static pages describe the actual owner-operated publisher; they are not
+an automatic data deletion callback. Requests go privately to the Page owner.
+Set the policy URL and select **Data deletion instructions URL** in Meta's
+Basic app settings. Complete the Publish checklist before making the app live.
+An authenticated API receipt alone does not demonstrate public visibility:
+check an existing post independently after publication. Do not reset receipts
+or resend posts to test audience visibility.
+
 Open `/studio/meta/` from **Public feed**. Review the prepared message before
 connecting. The destination is fixed to Posthumous Media, Page
 `1420501751157628`; personal-profile or different-Page tokens are rejected.
