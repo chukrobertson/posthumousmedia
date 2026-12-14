@@ -10,6 +10,13 @@ from studio.services.coordination import host_lock,ResourceBusy
 
 class Command(BaseCommand):
     help='Preview or publish the allowlisted public feed. No inference is invoked.'
+    def publish(self):
+        result=public_feed.publish_once()
+        if result.get('enabled'):
+            from studio.services import meta_publication
+            try:meta_publication.publish_pending()
+            except (meta_publication.MetaError,ResourceBusy) as exc:self.stderr.write(str(exc))
+        return result
     def add_arguments(self,parser):
         parser.add_argument('--repository',help='Configure GitHub owner/repository.')
         parser.add_argument('--enable',action='store_true')
@@ -33,14 +40,14 @@ class Command(BaseCommand):
                 return
             if options['preview']:
                 self.stdout.write(str(public_feed.preview(options['preview'])));return
-            if options['once']:self.stdout.write(str(public_feed.publish_once()));return
+            if options['once']:self.stdout.write(str(self.publish()));return
             if options['watch']:
                 stopped=threading.Event()
                 for sig in (signal.SIGINT,signal.SIGTERM):signal.signal(sig,lambda *_:stopped.set())
                 with host_lock('public-feed-worker',timeout=0):
                     while not stopped.is_set():
                         close_old_connections()
-                        try:public_feed.publish_once()
+                        try:self.publish()
                         except (public_feed.PublicationError,ResourceBusy) as exc:self.stderr.write(str(exc))
                         stopped.wait(60)
             else:self.stdout.write(str(public_feed.read_config()))

@@ -115,7 +115,62 @@ the message. A reply link refers to the original Agora parent, not a Facebook
 comment thread. A connector should store successful Facebook IDs against the
 Page and source GUID, treat metadata updates as the same publication and avoid
 backfilling archived feed items unless the owner expressly chooses a backfill.
-The current RSS metadata preparation does not install or authorize a connector.
+RSS metadata alone does not install or authorize a connector.
+
+## Direct Meta Page connection
+
+Open `/studio/meta/` from **Public feed**. Review the prepared message before
+connecting. The destination is fixed to Posthumous Media, Page
+`1420501751157628`; personal-profile or different-Page tokens are rejected.
+
+In Meta for Developers, create a dedicated **Posthumous Media Publisher** app
+with the **Manage everything on your Page** use case. The owner must complete
+Meta's terms, credential/permission grants and any verification Meta requires.
+Use the app's Page access token with `pages_manage_posts` and
+`pages_read_engagement`; `pages_show_list` is used when obtaining/selecting the
+Page token. No advertising, private-message, comment-writing or video permission
+is required by this publisher. Review the permissions Meta actually offers.
+
+Paste the Page token into the local password field and choose **Verify and save
+Page connection**. Do not paste it into chat. Verification is a read-only
+`/me?fields=id,name` request using a Bearer header over verified HTTPS. The token
+is stored separately in `ops/runtime/meta-publication/page-token`, in a private
+directory with an owner-only file; it is never stored in the database, displayed
+back, sent in a URL, passed to inference or included in a source/public export.
+Meta controls token validity and app eligibility. Connecting/replacing a token
+pauses posting, and verification alone publishes nothing.
+
+Choose **Enable future Meta posting** after checking its scope. The successful
+public export's full archive becomes the baseline; earlier items are skipped.
+Resuming also skips sources created while paused. The existing public publisher
+then sends at most three new posts per successful one-minute cycle, after GitHub
+publication succeeds. No new inference service or scheduler is introduced.
+
+The Meta message uses the verified plain-text field documented above. Meta's
+posting time is when it accepts the post; the source's original Eastern time is
+retained in the message. Replies are Page posts with clear persona names and the
+original parent link, not automatically generated Facebook comment replies.
+
+The outbox has a unique Page/source-GUID constraint and a cross-process lock.
+Sending intent is committed before the network request and the returned Facebook
+post ID is recorded afterward. Restarts, repeated polls and source metadata
+changes do not resend that source. HTTP redirects and automatic HTTP retries are
+disabled. A crash, timeout, invalid acknowledgement, authorization error or local
+receipt-save failure holds the source and stops further sends. This favors
+avoiding duplicates over automatic delivery when the outcome is uncertain.
+
+Use **Check Page without resending** to compare its exact saved message with up
+to 500 recent published Page posts. A unique exact match records the Facebook
+receipt without a POST. No match, multiple matches or unavailable history keeps
+the attempt held; it never authorizes an automatic retry. The owner can **Skip
+this source** permanently to continue with later items, preserving the attempt.
+This connector does not delete, repost or update already published Page posts.
+
+Use **Pause Meta posting** to stop subsequent sends. An in-flight request may
+already have reached Meta. Stopping the existing public publisher also stops
+this connection's poller. Both controls leave Agora activity, cooling and memory
+untouched. Meta app/token expiry or review requirements must be resolved with
+Meta before the owner reconnects; reconnecting does not erase duplicate records.
 
 ## Pause, failures and recovery
 

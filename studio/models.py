@@ -938,3 +938,23 @@ class PetitionDelivery(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         constraints = [models.UniqueConstraint(fields=['exchange','operation'],name='unique_petition_delivery')]
+
+
+class MetaPublication(models.Model):
+    """Publication outbox, never a persona experience or a credential store."""
+    page_id = models.CharField(max_length=40)
+    source_guid = models.CharField(max_length=80)
+    source_link = models.URLField(max_length=1000)
+    source_published_at = models.DateTimeField()
+    message = models.TextField()
+    status = models.CharField(max_length=16,choices=[('baseline','Existing / skipped'),
+        ('queued','Ready'),('sending','Sending / outcome unconfirmed'),
+        ('published','Published'),('uncertain','Held for reconciliation'),('skipped','Skipped by owner')])
+    facebook_id = models.CharField(max_length=100,blank=True)
+    error = models.CharField(max_length=500,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    attempted_at = models.DateTimeField(null=True,blank=True)
+    confirmed_at = models.DateTimeField(null=True,blank=True)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['page_id','source_guid'],name='unique_meta_source_per_page')]
+        ordering = ['id']

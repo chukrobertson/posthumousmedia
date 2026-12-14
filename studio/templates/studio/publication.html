@@ -2,6 +2,7 @@
 {% block title %}Public feed{% endblock %}
 {% block content %}
 <h2>Public feed & GitHub Pages</h2>
+<p><a href="{% url 'meta_publication' %}">Direct Meta Page connection, preview and publication receipts</a></p>
 <p>The Studio runs here; the public reader runs on GitHub Pages. This publisher reads public records and uploads JSON/RSS without invoking inference. It leaves the Agora, memory and Governor authorization unchanged.</p>
 {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
 {% if publication_error %}<p>{{ publication_error }}</p>{% endif %}

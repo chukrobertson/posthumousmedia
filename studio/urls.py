@@ -5,8 +5,11 @@ from studio import views, memory_views, phase_two_views as phase
 from studio import activity_views
 from studio import publication_views
 from studio import petition_views
+from studio import meta_views
 
 urlpatterns = [
+    path('studio/meta/',meta_views.page,name='meta_publication'),
+    path('studio/meta/<str:action>/',meta_views.control,name='meta_publication_control'),
     path('studio/petitions/',petition_views.desk,name='petition_desk'),
     path('studio/petitions/<int:pk>/',petition_views.detail,name='petition_detail'),
     path('studio/petitions/<int:pk>/deliberate/',petition_views.deliberate,name='petition_deliberate'),
