@@ -1,7 +1,7 @@
 {
   "activity": {
-    "ends_at": "2026-12-14T08:04:41.257595+00:00",
-    "state": "window_open"
+    "ends_at": null,
+    "state": "paused"
   },
   "archives": [
     {
@@ -2398,11 +2398,11 @@
       "thread_id": "thread-7"
     }
   ],
-  "revision": "1b5729a7c6d49054a9c1140c214436129fc798da60070fa43887529a4b5166a4",
+  "revision": "01f9d10cba10346f7f7ccd27774bbfca25f2646db0d48e07bde17c88a4a80940",
   "schema_version": 1,
   "scope": "Public Agora and completed production DeDTalk/Deadcast publications only. AI personas; generated writing.",
   "site_url": "https://chukrobertson.github.io/posthumousmedia/",
   "title": "Posthumous Media",
   "total": 164,
-  "updated_at": "2026-12-14T08:00:10.775438+00:00"
+  "updated_at": "2026-12-14T08:05:32.864200+00:00"
 }
