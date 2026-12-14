@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from studio.models import AgoraPost, AgoraInvitation, AgoraSession, Generation, GovernorConfig, Persona
 from studio.services import conservation
+from studio.services import publication_safety
 from studio.services.coordination import host_lock
 
 BRANCH='public-feed'
@@ -132,6 +133,8 @@ def activity():
 def build_export(config, previous=None):
     with transaction.atomic():
         items=public_items(config.get('since'));state=activity()
+    try:publication_safety.require_safe({'items':items,'site_url':config.get('site_url','')})
+    except publication_safety.UnsafePublication as exc:raise PublicationError(str(exc)) from None
     public={'items':items,'activity':state}
     revision=hashlib.sha256(encode(public)).hexdigest()
     updated=(previous or {}).get('updated_at') if (previous or {}).get('revision')==revision else None
@@ -237,6 +240,8 @@ def publish_files(repository, files, cancelled=lambda:None):
     if not REPOSITORY.fullmatch(repository):raise PublicationError('Invalid repository.')
     if not files or any(not re.fullmatch(r'feed\.json|rss\.xml|archive/part-\d{5}\.json',name) for name in files):
         raise PublicationError('Only the public feed and archive files may be published.')
+    try:publication_safety.require_safe(list(files.values()))
+    except publication_safety.UnsafePublication as exc:raise PublicationError(str(exc)) from None
     base=f'repos/{repository}'
     ref=_gh(base+'/git/ref/heads/'+BRANCH,missing=True)
     parent=ref['object']['sha'] if ref else None
@@ -260,10 +265,10 @@ def publish_once():
     with host_lock('public-feed-publication',timeout=0):
         config=read_config()
         if not config.get('enabled'):return {'enabled':False,'changed':False}
-        files,snapshot=build_export(config,read_state())
-        # Keep a reviewable public-only preview even when the network is unavailable.
-        for name,body in files.items():atomic_write(RUNTIME/'preview'/name,body)
         try:
+            files,snapshot=build_export(config,read_state())
+            # Keep a reviewable public-only preview even when the network is unavailable.
+            for name,body in files.items():atomic_write(RUNTIME/'preview'/name,body)
             def cancelled():
                 actual=read_config()
                 if not actual.get('enabled') or actual['repository']!=config['repository']:

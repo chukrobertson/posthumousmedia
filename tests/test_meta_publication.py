@@ -151,6 +151,14 @@ class MetaTests(TestCase):
         with self.send() as api,self.assertRaises(meta.MetaError):meta.publish_pending()
         api.assert_not_called()
 
+    def test_legacy_snapshot_with_a_credential_is_blocked_even_when_hashes_match(self):
+        from studio.services import publication_safety
+        self.enable();agora._publish('Accidental '+('EA'+'B2z9'*20),persona=self.ada)
+        # Simulate an older unprotected export; never send a fixture to GitHub.
+        with mock.patch.object(publication_safety,'require_safe'):self.export()
+        with self.send() as api,self.assertRaises(meta.MetaError):meta.publish_pending()
+        api.assert_not_called()
+
     def test_entire_archive_is_baselined_including_beyond_latest_rss_window(self):
         for index in range(105):agora._publish('Older public record '+str(index),persona=self.ada)
         self.export();self.enable();self.assertEqual(MetaPublication.objects.filter(status='baseline').count(),106)

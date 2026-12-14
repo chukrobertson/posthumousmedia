@@ -6,10 +6,13 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 PROJECT=Path(__file__).resolve().parents[1]
+if str(PROJECT) not in sys.path:sys.path.insert(0,str(PROJECT))
+from studio.services import publication_safety
 ROOT_FILES={'.gitignore','.env.example','README.md','requirements.txt','manage.py','quick-start.sh','open-studio.sh'}
-OPS={'open_studio.py','install_desktop.py','install_cpu_aftercare.py','prepare_github_release.py'}
+OPS={'open_studio.py','install_desktop.py','install_cpu_aftercare.py','prepare_github_release.py','pre_push_safety.py'}
 GUIDES={'PUBLICATION.md','ARCHITECTURE.md','OPERATIONS.md'}
 ALLOWED_SUFFIXES={'.py','.html','.css','.js','.svg','.json','.xml','.yml','.yaml','.md'}
 SECRET_PATTERNS=[re.compile(r'gh[pousr]_[A-Za-z0-9]{30,}'),re.compile(r'github_pat_[A-Za-z0-9_]{30,}'),
@@ -44,6 +47,8 @@ def audit(paths):
         if path.is_symlink():raise ValueError('Release sources must not be symlinks: '+str(path))
         text=path.read_text()
         if any(pattern.search(text) for pattern in SECRET_PATTERNS):raise ValueError('A credential pattern needs review: '+str(path))
+        try:publication_safety.require_safe(text,strict=False,root=PROJECT)
+        except publication_safety.UnsafePublication as exc:raise ValueError(str(exc)+' Source file: '+str(path.relative_to(PROJECT))) from None
         checks.append({'path':path.relative_to(PROJECT).as_posix(),'bytes':path.stat().st_size,
             'sha256':hashlib.sha256(path.read_bytes()).hexdigest()})
     return checks

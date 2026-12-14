@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from studio.models import MetaPublication
 from studio.services import public_feed as feed
+from studio.services import publication_safety
 from studio.services.coordination import host_lock
 
 PAGE_ID='1420501751157628'
@@ -61,10 +62,16 @@ def _api(method,path,*,token=None,params=None,payload=None):
     """Only fixed Meta paths; never expose token-bearing exception/response text."""
     if not re.fullmatch(r'(me|'+re.escape(PAGE_ID)+r'(?:/(?:feed|published_posts))?)',path):
         raise MetaError('This Meta endpoint is outside the configured Page scope.')
+    credential=token or _token()
+    if params and any(key.lower() in ['access_token','client_secret','password','api_key'] for key in params):
+        raise MetaError('Credentials cannot be sent in Meta URL parameters.')
+    if method=='POST':
+        try:publication_safety.require_safe(payload,known_values=[*publication_safety.known_secrets(),credential])
+        except publication_safety.UnsafePublication as exc:raise MetaError(str(exc)) from None
     try:
         with requests.Session() as session:
             session.trust_env=False
-            response=session.request(method,API+path,headers={'Authorization':'Bearer '+(token or _token())},
+            response=session.request(method,API+path,headers={'Authorization':'Bearer '+credential},
                 params=params,json=payload,timeout=(5,20),allow_redirects=False)
             try:value=response.json()
             except (ValueError,TypeError):raise MetaError('Meta did not return a confirmed JSON result.') from None
@@ -113,7 +120,9 @@ def public_snapshot():
         # sending a record linked to a different site/export.
         if feed.read_config().get('site_url')!=public['site_url']:raise ValueError()
         if any(not GUID.fullmatch(r['id']) or r['kind'] not in ['agora','deadtalk','deadcast'] for r in rows):raise ValueError()
+        publication_safety.require_safe({'rows':rows,'site_url':public['site_url']})
         return public,rows
+    except publication_safety.UnsafePublication as exc:raise MetaError(str(exc)) from None
     except (OSError,ValueError,KeyError,TypeError):raise MetaError('The successful public snapshot could not be verified; no Meta post was sent.') from None
 
 

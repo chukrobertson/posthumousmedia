@@ -172,6 +172,38 @@ this connection's poller. Both controls leave Agora activity, cooling and memory
 untouched. Meta app/token expiry or review requirements must be resolved with
 Meta before the owner reconnects; reconnecting does not erase duplicate records.
 
+## Credential publication safeguards
+
+Private records and credential files are excluded by the export/source
+allowlists. In addition, the exporter and the final GitHub upload boundary scan
+the actual outgoing text for known local Studio credentials and common secret
+formats, including Page/GitHub/API tokens, private keys, authorization headers,
+credential-bearing URLs and explicit password/key assignments. The direct Meta
+publisher rechecks the successful public snapshot and the actual POST payload.
+The Page token remains only in its authentication header; URL-token parameters
+are rejected. Content is scanned locally, without sending it to a scanning API.
+
+A suspected credential blocks the export/send. Local error status contains rule
+names, never matched values. Originals remain unchanged: the system does not
+silently redact a persona's text and publish a different statement. Review a
+blocked source privately before resuming. Existing public history cannot be
+made secret by removing a value from a newer feed; a real exposed credential
+would require revocation/rotation and a separate removal assessment.
+
+`ops/prepare_github_release.py` applies the same checks to public source. The
+local pre-push gate `ops/pre_push_safety.py` additionally scans outgoing committed
+objects, including secrets deleted in a later commit, and rejects private paths.
+This gate is installed only in the clean public-source checkout; the private
+Studio working tree and its old history are not a publishable repository.
+GitHub's repository-level secret scanning and push protection provide another
+layer. CI uses a newly generated ephemeral test key rather than a static value.
+
+These detectors cover known credentials and recognizable formats. Arbitrary
+unknown passwords or obfuscated private text cannot be identified with certainty;
+owner review still matters. Do not place credentials into public conversations
+or media. Public IDs and ordinary discussion of keys/passwords are not treated
+as secrets merely because those words occur.
+
 ## Pause, failures and recovery
 
 Use **Stop future uploads** in the app. This disables the config and stops only

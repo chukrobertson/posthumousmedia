@@ -12,13 +12,19 @@ jobs:
     runs-on: ubuntu-latest
     env:
       POSTHUMOUS_CPU_AFTERCARE: '0'
-      POSTHUMOUS_SECRET_KEY: isolated-ci-only-not-a-deployment-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
+      - name: Create an ephemeral test credential
+        run: |
+          python - <<'PY'
+          import os, secrets
+          with open(os.environ['GITHUB_ENV'], 'a') as handle:
+              handle.write('POSTHUMOUS_SECRET_KEY=' + secrets.token_urlsafe(48) + '\n')
+          PY
       - run: python -m pip install -r requirements.txt
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
