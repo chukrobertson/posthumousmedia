@@ -36,7 +36,10 @@ def main():
     config_path = PROJECT / 'ops/runtime/cpu-aftercare.json'
     upgrade = '--upgrade' in sys.argv
     if config_path.exists():
-        binding = Binding(name='cpu_aftercare', placement='cpu_only', **json.loads(config_path.read_text()))
+        installed = json.loads(config_path.read_text())
+        # Installation metadata can be retained while GPU aftercare is selected.
+        installed.pop('enabled',None)
+        binding = Binding(name='cpu_aftercare', placement='cpu_only', **installed)
         if not upgrade:
             cpu_service.start_owned(binding)
             print('Existing owned CPU provider verified; no configuration overwritten.')

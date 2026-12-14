@@ -16,9 +16,20 @@ Django secret is supplied in the environment or generated into ignored
 `ops/runtime/django-secret-key` with owner-only file permissions. The default web
 host is loopback. Do not expose the Studio itself as the GitHub Pages backend.
 
-## Main-turn GPU / CPU aftercare
+## GPU turns and aftercare
 
 Main turns request the configured Gemma model on the existing GPU endpoint.
+The current owner selection runs Gemma4:12b aftercare sequentially on that same
+GPU endpoint. On a host with an installed CPU binding, setting the boolean
+`enabled` to `false` in the private `ops/runtime/cpu-aftercare.json` selects GPU
+aftercare while retaining the pinned model digest and CPU installation metadata.
+Restart Studio processes only at a safe operation/session boundary to load the
+selection. Do not extend an active cutoff or restart shared Ollama to change it.
+The Governor continues to authorize every request, account resource use and
+enforce serialized execution, cooldowns, thermal and memory limits.
+
+## Optional dedicated CPU aftercare
+
 The dedicated CPU service is an explicit host deployment, not something a fresh
 clone silently installs. Its pinned manifest must match the deployment code, and
 private model files are staged using independent reflinks on the same filesystem.
@@ -41,6 +52,11 @@ or authorize autonomy. The private binding and reviewed unit copy live under
 binding defers aftercare rather than silently rerouting it. An explicit
 `POSTHUMOUS_CPU_AFTERCARE=0` override is available for isolated tests/rollback.
 CPU aftercare may be slow and can defer under unchanged request limits.
+An installed binding without an `enabled` key retains the original CPU routing;
+explicit `true` selects CPU and explicit `false` selects GPU. Malformed selections
+fail closed. Installing or verifying the CPU service does not turn a saved GPU
+selection back on. The service, private model files and historical CPU records
+can remain preserved while it is unused.
 
 ## Run or pause the Agora
 

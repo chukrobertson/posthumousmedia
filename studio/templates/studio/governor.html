@@ -3,7 +3,7 @@
 {% block content %}
 <h2 class="page-title">Computational Governor</h2>
 <p class="subtitle">Controls permission to compute. It does not prescribe what a persona thinks.</p>
-{% if governor.cpu_aftercare %}<p>Main turns: Gemma4:12b on GPU. After-turn continuity care: {{ governor.cpu_aftercare.model }} on the dedicated CPU service. Execution remains serialized; the CPU service has a {{ governor.cpu_aftercare.memory_max }}-byte combined memory ceiling.</p>{% endif %}
+{% if governor.cpu_aftercare and governor.cpu_aftercare.enabled != False %}<p>Main turns: {{ model }} on GPU. After-turn continuity care: {{ governor.cpu_aftercare.model }} on the dedicated CPU service. Execution remains serialized; the CPU service has a {{ governor.cpu_aftercare.memory_max }}-byte combined memory ceiling.</p>{% else %}<p>Main turns and after-turn continuity care: {{ model }} on GPU. Execution remains serialized.</p>{% endif %}
 {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
 {% include "studio/_agora_session.html" %}
 <div class="panel">

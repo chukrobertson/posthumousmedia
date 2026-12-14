@@ -36,6 +36,44 @@ def measured(**changes):
 
 @override_settings(CPU_AFTERCARE=CONFIG, OLLAMA_URL='http://127.0.0.1:11434')
 class RoutingTests(SimpleTestCase):
+    @override_settings(CPU_AFTERCARE={**CONFIG,'enabled':False},GOVERNOR_ENABLED=True)
+    @mock.patch.object(g,'record_transport')
+    @mock.patch.object(g,'inference')
+    @mock.patch.object(cpu_service,'start_owned')
+    @mock.patch.object(ollama,'_gpu_placement',return_value={'digest':CONFIG['digest'],'vram_bytes':7500000000})
+    @mock.patch.object(ollama,'stream_events')
+    def test_gpu_aftercare_keeps_governor_and_original_memory_request(self,stream,gpu,start,gate,record):
+        gate.return_value.__enter__.return_value=lambda:None
+        stream.return_value=iter([{'message':{'content':'{"summary":null}'},'done':True}])
+        messages=[{'role':'system','content':'The same persona contract.'},{'role':'user','content':'Original encounter.'}]
+        tools=[{'type':'function','function':{'name':'record'}}]
+        schema={'type':'object'};stats={}
+        with operation('consolidate'):
+            result=ollama.chat(messages,model='gemma4:12b',options={'num_ctx':32768,'num_predict':1200},tools=tools,response_format=schema,stats=stats,think=False)
+        url,payload=stream.call_args.args
+        self.assertEqual(url,'http://127.0.0.1:11434/api/chat')
+        self.assertEqual((payload['model'],payload['messages'],payload['tools'],payload['format']),('gemma4:12b',messages,tools,schema))
+        self.assertEqual(payload['options']['num_gpu'],999)
+        self.assertEqual(stats['provider_binding']['placement'],'gpu_all_layers')
+        self.assertEqual(stats['provider_binding']['digest'],CONFIG['digest'])
+        self.assertIn('gpu_placement',stats)
+        self.assertIn('null',result)
+        gate.assert_called_once();gpu.assert_called_once();start.assert_not_called()
+
+    @override_settings(CPU_AFTERCARE={**CONFIG,'enabled':False})
+    def test_explicit_gpu_aftercare_retains_model_pin_and_gpu_options(self):
+        for kind in ('consolidate','agora','studio','introspect'):
+            with operation(kind):
+                binding=p.resolve('gemma4:12b')
+                self.assertEqual((binding.name,binding.placement,binding.url),('shared_gpu','gpu_all_layers','http://127.0.0.1:11434'))
+                self.assertEqual(binding.digest,CONFIG['digest'])
+                self.assertEqual(ollama._options({'num_ctx':32768,'num_predict':1200,'num_gpu':0}),{'num_ctx':32768,'num_predict':1200,'num_gpu':999})
+
+    @override_settings(CPU_AFTERCARE={**CONFIG,'enabled':'false'})
+    def test_invalid_placement_selection_does_not_silently_change_provider(self):
+        with operation('consolidate'),self.assertRaisesRegex(ResourceBusy,'selection is invalid'):
+            p.resolve('gemma4:12b')
+
     def test_only_aftercare_chat_changes_placement_and_options(self):
         for kind in ('agora','seance','introspect','diary','appearance'):
             with operation(kind):
@@ -169,6 +207,13 @@ class GovernorCPUChecks(PhaseTwoBase):
         super().setUp()
         with operation('consolidate'):self.binding=p.resolve('gemma4:12b')
         self.authorize();self.op=self.auto()
+
+    @override_settings(CPU_AFTERCARE={**CONFIG,'enabled':False})
+    @mock.patch('studio.services.ollama.is_running',return_value=False)
+    def test_governor_reports_gpu_aftercare_when_cpu_binding_is_preserved_but_disabled(self,running):
+        response=self.client.get('/governor/')
+        self.assertContains(response,'Main turns and after-turn continuity care:')
+        self.assertNotContains(response,'on the dedicated CPU service')
 
     @mock.patch.object(cpu_service,'admission',return_value=measured())
     def test_cpu_still_uses_same_grant_cooldown_and_serialization(self,admission):

@@ -36,9 +36,11 @@ independent acceptance and actual turns from 2–6 speakers including the host.
 Research snippets and read page excerpts remain distinguishable and pageable;
 storing a body does not prove it was submitted to a persona.
 
-The validated deployment uses `gemma4:12b`: GPU for main turns and explicit
-introspection; an explicitly installed Studio-owned CPU Ollama service for queued
-consolidation. The CPU service has a 12,000,000,000-byte hard ceiling, lower
+The current deployment uses `gemma4:12b` on GPU for main turns, explicit
+introspection and queued consolidation, with serialized execution. An explicitly
+installed Studio-owned CPU Ollama service remains an optional aftercare binding;
+the owner's saved `enabled: false` selection retains it without routing work to
+it. When selected, the CPU service has a 12,000,000,000-byte hard ceiling, lower
 admission/pressure thresholds, swap restrictions, verified placement and process
 ownership. All model execution remains serialized. Provider bindings are separate
 from role/identity so future implementations can be evaluated without replacing

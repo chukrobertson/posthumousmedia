@@ -35,7 +35,12 @@ def resolve(model, endpoint='chat'):
     from studio.services.governor import _scope
     op = _scope.get().get('operation')
     config = getattr(settings, 'CPU_AFTERCARE', None)
-    if config and op is not None and op.kind == 'consolidate' and endpoint == 'chat':
+    if config and type(config.get('enabled',True)) is not bool:
+        raise ResourceBusy('The installed aftercare placement selection is invalid.')
+    # Explicit owner selection; keep the installed binding and model digest for
+    # rollback and GPU verification. An unavailable selected CPU never falls back.
+    cpu_selected = bool(config) and config.get('enabled',True)
+    if cpu_selected and op is not None and op.kind == 'consolidate' and endpoint == 'chat':
         if config.get('unavailable'):
             raise ResourceBusy(config['unavailable'])
         if config['memory_max'] != 12000000000 or not 0 < config['memory_high'] < config['memory_max']:
