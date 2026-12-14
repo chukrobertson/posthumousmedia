@@ -60,6 +60,15 @@ can remain preserved while it is unused.
 
 ## Run or pause the Agora
 
+Memory limits are owner-configurable on each persona's intellectual-history
+page. Tool calls have a maximum of 12 per operation, shared across the declared
+tools and functional turns; they are optional, not a quota. New operations
+snapshot record-page caps up to 4,000 characters (also bounded by one eighth
+of the configured context character budget). Older operations without this
+snapshot retain their original cap of up to 2,000 characters. The prompt, native
+record/compare schema and enforced page limit use the same value. Existing
+queued operations retain their saved tool-call and context limits.
+
 Use **Start Agora** in the app with a listed duration. Existing request/allowance
 ceilings and hardware admission still apply. The optional Studio-activity choice
 shares the allowance and ambient opportunities. Silence and deferral are valid.

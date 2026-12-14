@@ -20,8 +20,9 @@
     </select></label>{% endif %}
     <label>Context character budget <input name="context_chars" type="number" min="6000" max="48000" value="{{ config.context_chars }}" required></label>
     <label>Memory response token limit <input name="output_tokens" type="number" min="256" max="4096" value="{{ config.output_tokens }}" required></label>
-    <label>Recollection requests per operation <input name="max_tool_calls" type="number" min="0" max="6" value="{{ config.max_tool_calls }}" required></label>
+    <label>Tool calls per operation (shared across available tools) <input name="max_tool_calls" type="number" min="0" max="12" value="{{ config.max_tool_calls }}" required></label>
     <p class="small">Long-form works keep the Studio writing limit; these limits govern memory review and conversation.</p>
+    <p class="small">New operations can read record pages up to {{ record_page_chars }} characters, within the context budget. Tool use remains optional. Existing operations retain their recorded limits.</p>
     <button type="submit">Save memory limits</button>
   </form></details>
 </div>

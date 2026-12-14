@@ -37,7 +37,7 @@ def is_experimental(persona):
 def _budgets(budgets):
     values = {}
     for name, low, high in [('context_chars', 6000, 48000), ('output_tokens', 256, 4096),
-                            ('max_tool_calls', 0, 6)]:
+                            ('max_tool_calls', 0, 12)]:
         if name in budgets:
             value = int(budgets[name])
             if not low <= value <= high:

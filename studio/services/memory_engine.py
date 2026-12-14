@@ -60,8 +60,16 @@ def model_name(model=None):
 
 def config_snapshot(persona):
     cfg = configuration(persona)
-    return {key: getattr(cfg, key) for key in ('profile', 'consolidation', 'introspection_enabled',
+    snapshot = {key: getattr(cfg, key) for key in ('profile', 'consolidation', 'introspection_enabled',
                                               'context_chars', 'output_tokens', 'max_tool_calls')}
+    snapshot['record_page_chars'] = min(4000,max(512,cfg.context_chars//8))
+    return snapshot
+
+
+def record_page_limit(cfg):
+    # Old queued/retried operations retain the cap used by their original
+    # contract. New operations explicitly snapshot the larger page allowance.
+    return min(4000,getattr(cfg,'record_page_chars',2000),max(512,cfg.context_chars//8))
 
 
 def operation(persona, kind, encounter=None, model=None, encounters=None, **parameters):
@@ -162,6 +170,10 @@ def parse_json(text):
 
 def native_tools(op,allow_introspection=False):
     result=recollection.native_tools(allow_introspection)
+    cap=record_page_limit(SimpleNamespace(**op.parameters['configuration']))
+    for tool in result:
+        if tool['function']['name'] in {'record','compare'}:
+            tool['function']['parameters']['properties']['limit']['maximum']=cap
     from studio.services import petitions
     result+=petitions.tools(op)
     if op.kind=='agora':
@@ -186,7 +198,7 @@ def prepare_reply(op, messages, allow_introspection=False, response_format=None)
         if native_protocol else recollection.tool_instructions(allow_introspection))
     if response_format is not None:
         messages[0]['content'] += '\nReturn final JSON or an optional {"tool":name,"arguments":{...}} request. Native calls remain optional.'
-    messages[0]['content'] += f'\nThis operation permits at most {cfg.max_tool_calls} tool calls in total across all functional turns, shared by history and any other declared tools; record pages are capped at {min(2000,max(512,cfg.context_chars//8))} characters.'
+    messages[0]['content'] += f'\nThis operation permits at most {cfg.max_tool_calls} tool calls in total across all functional turns, shared by history and any other declared tools; record pages are capped at {record_page_limit(cfg)} characters.'
     # Existing invocations retain their text protocol on explicit retry. New
     # native/introspective requests use structural packing with protected tasks.
     for index in range(min(2, len(messages))):
@@ -384,7 +396,7 @@ def execute_recollection(op, request, cfg, allow_introspection, event):
         raise ValueError('Tool arguments must be an object.')
     effective = dict(args)
     if request['tool'] in {'record','compare'}:
-        cap = min(2000, max(512, cfg.context_chars//8))
+        cap = record_page_limit(cfg)
         effective['limit'] = min(recollection._integer(args.get('limit'), cap, 5000), cap)
     elif request['tool'] in {'search','versions','sources'}:
         effective['limit'] = max(1,min(recollection._integer(args.get('limit'), 2, 5),2))

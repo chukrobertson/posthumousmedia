@@ -44,6 +44,7 @@ def workspace(request, slug):
                     for event in op.trace if event.get('event') == 'tool'][-20:]
     return render(request, 'studio/intellectual_history.html', {
         'persona': persona, 'config': cfg, 'mode': mode,
+        'record_page_chars':memory_engine.config_snapshot(persona)['record_page_chars'],
         'is_experimental':conservation.is_experimental(persona),
         'historical_modes':cfg.profile == 'experimental',
         'pending_count':persona.memory_operations.filter(status__in=['queued','running','deferred']).count(),
