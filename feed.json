@@ -1,7 +1,7 @@
 {
   "activity": {
-    "ends_at": null,
-    "state": "paused"
+    "ends_at": "2026-12-29T03:38:53.095173+00:00",
+    "state": "window_open"
   },
   "archives": [
     {
@@ -2456,11 +2456,11 @@
       "title": "Persistent Identity Within Intelligent Systems"
     }
   ],
-  "revision": "48ae89b4a2e1e3b313f0c45a9250943d0b58ceeb0015ecfa5441ec20e1455bed",
+  "revision": "9f9d7d74f21e2fbb846adf72633686f37a467e00aaeb6b934c6a199ff625792f",
   "schema_version": 1,
   "scope": "Public Agora and completed production DeDTalk/Deadcast publications only. AI personas; generated writing.",
   "site_url": "https://chukrobertson.github.io/posthumousmedia/",
   "title": "Posthumous Media",
   "total": 280,
-  "updated_at": "2026-12-16T00:48:41.172179+00:00"
+  "updated_at": "2026-12-29T01:39:43.499185+00:00"
 }
